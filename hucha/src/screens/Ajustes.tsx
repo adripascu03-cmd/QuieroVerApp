@@ -1,0 +1,450 @@
+import { ChevronRight, Cloud, CloudOff, Copy, FileUp, KeyRound, RefreshCw, Smartphone, Tags, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Card, Field, IconButton, Segmented, inputClass } from '../components/ui.tsx';
+import { IS_PREVIEW, useApp } from '../lib/app.tsx';
+import { useData } from '../lib/data.tsx';
+import { db } from '../lib/db.ts';
+import { loadDemo } from '../lib/demo.ts';
+import { dayShort, money } from '../lib/format.ts';
+import { parseStatement, type ParsedFile } from '../lib/importers.ts';
+import { clearDemo, ensureSeed, exportAll, importBackup, importTxs, type ImportResult } from '../lib/store.ts';
+import { ApiError, authed, connect, disconnect, getSyncConfig, probeServer, syncNow, useSyncStatus } from '../lib/sync.ts';
+import { applyTheme, readTheme, type Theme } from '../lib/theme.ts';
+
+export function Ajustes() {
+  const { go } = useApp();
+  return (
+    <div className="flex flex-col gap-5">
+      <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em]">Ajustes</h1>
+
+      <button
+        type="button" onClick={() => go('categorias')}
+        className="card flex items-center gap-3 p-4 text-left hover:bg-well lg:hidden"
+      >
+        <span className="grid size-10 place-items-center rounded-full bg-well"><Tags size={19} aria-hidden="true" /></span>
+        <span className="flex-1">
+          <span className="block text-[15.5px] font-semibold">Categorías y reglas</span>
+          <span className="block text-[13px] text-ink-2">Grupos, colores, presupuestos y clasificación automática</span>
+        </span>
+        <ChevronRight size={18} className="text-ink-3" aria-hidden="true" />
+      </button>
+
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <div className="flex flex-col gap-5">
+          <ImportCard />
+          <DataCard />
+        </div>
+        <div className="flex flex-col gap-5">
+          <SyncCard />
+          {!IS_PREVIEW && <ThemeCard />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- importar
+
+function ImportCard() {
+  const { toast } = useApp();
+  const input = useRef<HTMLInputElement>(null);
+  const [parsed, setParsed] = useState<ParsedFile | null>(null);
+  const [fileName, setFileName] = useState('');
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<ImportResult | null>(null);
+
+  const onFile = async (file: File | undefined) => {
+    setError('');
+    setResult(null);
+    setParsed(null);
+    if (!file) return;
+    setFileName(file.name);
+    if (/\.pdf$/i.test(file.name)) {
+      setError('Ese archivo es un PDF. De momento se importa el CSV: en Trade Republic, Perfil → Extractos → Exportación de transacciones.');
+      return;
+    }
+    try {
+      const p = parseStatement(await file.text());
+      if (p.rows.length === 0) setError('El archivo no trae ningún movimiento con importe.');
+      else setParsed(p);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const run = async () => {
+    if (!parsed) return;
+    const r = await importTxs(parsed.rows);
+    setResult(r);
+    setParsed(null);
+    toast(`${r.added} movimientos importados`);
+    if (input.current) input.current.value = '';
+  };
+
+  const dates = parsed?.rows.map((r) => r.date).sort() ?? [];
+
+  return (
+    <Card title="Importar movimientos del banco" subtitle="Sube el extracto y la app clasifica cada movimiento. Puedes importar el mismo periodo dos veces: no duplica nada.">
+      <ol className="flex list-decimal flex-col gap-1 pl-5 text-[14px] text-ink-2">
+        <li>En Trade Republic: <strong className="text-ink">Perfil → Extractos → Exportación de transacciones</strong>.</li>
+        <li>Elige las fechas y pulsa Crear. Te llega un archivo CSV.</li>
+        <li>Súbelo aquí.</li>
+      </ol>
+      <p className="text-[13px] text-ink-2">También vale el CSV de otros bancos si trae fecha, concepto e importe.</p>
+
+      <div>
+        <input
+          ref={input} id="import-file" type="file" accept=".csv,text/csv,text/plain" className="sr-only"
+          onChange={(e) => void onFile(e.target.files?.[0])}
+        />
+        <label
+          htmlFor="import-file"
+          className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-ctl bg-inverse px-4 font-medium text-on-inverse hover:opacity-90 focus-within:outline-2"
+        >
+          <FileUp size={18} aria-hidden="true" /> Elegir archivo CSV
+        </label>
+      </div>
+
+      {error && <p role="alert" className="rounded-ctl bg-crit-wash px-3 py-2.5 text-[13.5px] text-crit-ink">{error}</p>}
+
+      {parsed && (
+        <div className="flex flex-col gap-3 rounded-ctl bg-well p-3.5">
+          <p className="text-[14px]">
+            <strong>{fileName}</strong> · {parsed.formatLabel}
+            <br />
+            {parsed.rows.length} movimientos, del {dayShort(dates[0])} {dates[0].slice(0, 4)} al {dayShort(dates[dates.length - 1])} {dates[dates.length - 1].slice(0, 4)}
+            {parsed.skipped > 0 && ` (${parsed.skipped} filas sin importe se ignoran)`}.
+          </p>
+          <ul className="flex flex-col gap-1 text-[13px]">
+            {parsed.rows.slice(0, 4).map((r, i) => (
+              <li key={i} className="flex items-baseline gap-2">
+                <span className="tnum shrink-0 text-ink-2">{dayShort(r.date)}</span>
+                <span className="min-w-0 flex-1 truncate">{r.merchant ?? r.description}</span>
+                <span className="tnum shrink-0 font-medium">{money(r.amount)}</span>
+              </li>
+            ))}
+            {parsed.rows.length > 4 && <li className="text-ink-2">…y {parsed.rows.length - 4} más</li>}
+          </ul>
+          <div className="flex gap-2">
+            <Button variant="primary" onClick={run}>Importar {parsed.rows.length}</Button>
+            <Button onClick={() => { setParsed(null); if (input.current) input.current.value = ''; }}>Cancelar</Button>
+          </div>
+        </div>
+      )}
+
+      {result && (
+        <p role="status" className="rounded-ctl bg-good-wash px-3 py-2.5 text-[13.5px] text-good-ink">
+          {result.added} nuevos.
+          {result.merged > 0 && ` ${result.merged} ya estaban apuntados (Apple Pay o a mano) y se han unido.`}
+          {result.duplicates > 0 && ` ${result.duplicates} ya importados antes, sin cambios.`}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------- sincronización, Apple Pay y widget
+
+interface TokenInfo {
+  id: string;
+  label: string;
+  scope: 'full' | 'ingest' | 'read';
+  createdAt: number;
+  lastUsedAt: number | null;
+}
+
+function SyncCard() {
+  const status = useSyncStatus();
+  const [server, setServer] = useState<'checking' | 'none' | 'new' | 'claimed'>('checking');
+  const [url, setUrl] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const connected = Boolean(getSyncConfig()) && status.state !== 'off';
+
+  const probe = async (base: string) => {
+    setServer('checking');
+    const r = await probeServer(base);
+    setServer(r ? (r.claimed ? 'claimed' : 'new') : 'none');
+  };
+  useEffect(() => {
+    if (!IS_PREVIEW && !connected) void probe('');
+  }, [connected]);
+
+  if (IS_PREVIEW) {
+    return (
+      <Card title="Tus dispositivos, Apple Pay y widget">
+        <p className="text-[14px] text-ink-2">
+          Esto es una vista previa: todo lo que toques se guarda solo en este navegador. En la app instalada, este apartado conecta el iPhone y el
+          ordenador, y te da la dirección para que cada pago con Apple Pay se apunte solo.
+        </p>
+      </Card>
+    );
+  }
+
+  const submit = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await connect(url.trim(), password, server === 'new');
+      setPassword('');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudo conectar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!connected) {
+    return (
+      <Card
+        title="Conectar tus dispositivos"
+        subtitle="Con la sincronización activa ves lo mismo en el iPhone y en el ordenador, y Apple Pay puede apuntar los pagos por ti."
+      >
+        {status.error && <p role="alert" className="rounded-ctl bg-warn-wash px-3 py-2.5 text-[13.5px] text-warn-ink">{status.error}</p>}
+        {server === 'checking' && <p className="text-[14px] text-ink-2">Buscando el servidor…</p>}
+        {server === 'none' && (
+          <div className="flex flex-col gap-3">
+            <p className="flex items-start gap-2 text-[14px] text-ink-2">
+              <CloudOff size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+              Ahora mismo la app guarda todo solo en este dispositivo. Si ya has desplegado tu servidor de Hucha, escribe su dirección.
+            </p>
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void probe(url.trim()); }}>
+              <input
+                id="sync-url" type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://hucha.tu-cuenta.workers.dev" aria-label="Dirección del servidor" className={inputClass}
+              />
+              <Button onClick={() => void probe(url.trim())} disabled={!url.trim()}>Buscar</Button>
+            </form>
+          </div>
+        )}
+        {(server === 'new' || server === 'claimed') && (
+          <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+            <Field
+              label={server === 'new' ? 'Crea tu contraseña' : 'Contraseña'}
+              hint={server === 'new'
+                ? 'Es la llave de tus datos: la usarás una vez en cada dispositivo. Mínimo 10 caracteres. No hay forma de recuperarla, apúntala.'
+                : undefined}
+            >
+              {(id) => (
+                <input
+                  id={id} type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={server === 'new' ? 'new-password' : 'current-password'} className={inputClass}
+                />
+              )}
+            </Field>
+            {error && <p role="alert" className="rounded-ctl bg-crit-wash px-3 py-2.5 text-[13.5px] text-crit-ink">{error}</p>}
+            <Button variant="primary" disabled={busy || password.length < (server === 'new' ? 10 : 1)} onClick={submit}>
+              <KeyRound size={17} aria-hidden="true" /> {server === 'new' ? 'Crear y conectar' : 'Conectar'}
+            </Button>
+          </form>
+        )}
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <Card title="Sincronización">
+        <p className="flex items-start gap-2 text-[14px]">
+          <Cloud size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>
+            {status.state === 'error'
+              ? <span className="text-crit-ink">{status.error} {status.pending > 0 && `${status.pending} cambios esperan para subir.`}</span>
+              : status.state === 'syncing'
+                ? 'Sincronizando…'
+                : status.lastSyncAt
+                  ? `Al día. Última sincronización a las ${new Date(status.lastSyncAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.`
+                  : 'Conectado.'}
+          </span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => void syncNow()} disabled={status.state === 'syncing'}>
+            <RefreshCw size={15} aria-hidden="true" /> Sincronizar ahora
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => void disconnect()}>Desconectar este dispositivo</Button>
+        </div>
+      </Card>
+      <ApplePayCard />
+    </>
+  );
+}
+
+function ApplePayCard() {
+  const [tokens, setTokens] = useState<TokenInfo[]>([]);
+  const [fresh, setFresh] = useState<{ scope: 'ingest' | 'read'; token: string } | null>(null);
+  const [copied, setCopied] = useState('');
+  const base = (getSyncConfig()?.url || window.location.origin).replace(/\/$/, '');
+
+  const load = () => authed<{ tokens: TokenInfo[] }>('/tokens').then((r) => setTokens(r.tokens)).catch(() => undefined);
+  useEffect(() => { void load(); }, []);
+
+  const create = async (scope: 'ingest' | 'read') => {
+    const r = await authed<{ token: string }>('/tokens', { body: { scope, label: scope === 'ingest' ? 'Atajo de Apple Pay' : 'Widget' } });
+    setFresh({ scope, token: r.token });
+    void load();
+  };
+  const copy = async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+      setTimeout(() => setCopied(''), 2000);
+    } catch {
+      /* si el portapapeles no está disponible, el texto queda a la vista para copiarlo a mano */
+    }
+  };
+  const others = tokens.filter((t) => t.scope !== 'full');
+
+  return (
+    <Card
+      title="Apple Pay y widget"
+      subtitle="Cada pago que hagas acercando el iPhone se apunta solo, con su comercio y su categoría."
+    >
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="primary" onClick={() => void create('ingest')}>
+          <Smartphone size={15} aria-hidden="true" /> Crear clave para el atajo
+        </Button>
+        <Button size="sm" onClick={() => void create('read')}>Crear clave para el widget</Button>
+      </div>
+
+      {fresh && (
+        <div className="flex flex-col gap-2.5 rounded-ctl bg-well p-3.5 text-[13.5px]">
+          <p className="font-medium">
+            {fresh.scope === 'ingest' ? 'Clave del atajo' : 'Clave del widget'}. Cópiala ahora: no se vuelve a mostrar.
+          </p>
+          <CopyRow label="Dirección" value={`${base}/api/${fresh.scope === 'ingest' ? 'ingest' : 'summary'}`} copied={copied} onCopy={copy} />
+          <CopyRow label="Clave" value={fresh.token} copied={copied} onCopy={copy} />
+          <p className="text-ink-2">
+            {fresh.scope === 'ingest'
+              ? 'Esta clave solo sirve para apuntar pagos: no deja leer tus datos.'
+              : 'Esta clave solo deja leer el resumen del mes.'}{' '}
+            Los pasos para montar el atajo y el widget están en <strong className="text-ink">docs/apple-pay.md</strong> del proyecto.
+          </p>
+        </div>
+      )}
+
+      {others.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line text-[13.5px]">
+          {others.map((t) => (
+            <li key={t.id} className="flex items-center gap-2 py-1.5">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{t.label}</span>
+                <span className="block text-ink-2">
+                  {t.lastUsedAt ? `Usada por última vez el ${new Date(t.lastUsedAt).toLocaleDateString('es-ES')}` : 'Sin usar todavía'}
+                </span>
+              </span>
+              <IconButton
+                label={`Anular la clave ${t.label}`}
+                onClick={async () => { await authed(`/tokens/${t.id}`, { method: 'DELETE' }); void load(); }}
+              >
+                <Trash2 size={16} />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function CopyRow({ label, value, copied, onCopy }: { label: string; value: string; copied: string; onCopy: (v: string, what: string) => void }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="label w-20 shrink-0">{label}</span>
+      <code className="min-w-0 flex-1 overflow-x-auto rounded-[8px] bg-surface px-2 py-1.5 font-mono text-[12.5px] whitespace-nowrap select-all">{value}</code>
+      <IconButton label={`Copiar ${label.toLowerCase()}`} onClick={() => onCopy(value, label)}>
+        {copied === label ? <span className="text-[11px] font-semibold">OK</span> : <Copy size={15} />}
+      </IconButton>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- apariencia y datos
+
+function ThemeCard() {
+  const [theme, setTheme] = useState<Theme>(readTheme);
+  return (
+    <Card title="Apariencia">
+      <Segmented
+        label="Tema" value={theme}
+        onChange={(t) => { setTheme(t); applyTheme(t); }}
+        options={[{ value: 'system', label: 'Como el sistema' }, { value: 'light', label: 'Claro' }, { value: 'dark', label: 'Oscuro' }]}
+      />
+    </Card>
+  );
+}
+
+function DataCard() {
+  const { txs } = useData();
+  const { toast } = useApp();
+  const [confirm, setConfirm] = useState(false);
+  const backup = useRef<HTMLInputElement>(null);
+  const demoCount = txs.filter((t) => t.source === 'demo').length;
+  const realCount = txs.length - demoCount;
+
+  const download = async () => {
+    const blob = new Blob([JSON.stringify(await exportAll(), null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `hucha-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
+  const wipe = async () => {
+    await db.transaction('rw', db.txs, db.categories, db.rules, db.settings, async () => {
+      await Promise.all([db.txs.clear(), db.categories.clear(), db.rules.clear(), db.settings.clear()]);
+    });
+    await ensureSeed();
+    setConfirm(false);
+    toast('Datos de este dispositivo borrados');
+  };
+
+  return (
+    <Card title="Tus datos" subtitle={`${realCount} movimientos tuyos${demoCount ? ` y ${demoCount} de ejemplo` : ''} en este dispositivo.`}>
+      <div className="flex flex-wrap gap-2">
+        {demoCount > 0 ? (
+          <Button size="sm" onClick={async () => { await clearDemo(); toast('Datos de ejemplo quitados'); }}>Quitar los datos de ejemplo</Button>
+        ) : (
+          <Button size="sm" onClick={async () => { await loadDemo(); toast('Datos de ejemplo cargados'); }}>Cargar datos de ejemplo</Button>
+        )}
+        {!IS_PREVIEW && <Button size="sm" onClick={download}>Descargar copia de seguridad</Button>}
+        <input
+          ref={backup} id="backup-file" type="file" accept=".json,application/json" className="sr-only"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+              const n = await importBackup(JSON.parse(await file.text()));
+              toast(`Copia restaurada: ${n} movimientos`);
+            } catch (err) {
+              toast((err as Error).message || 'No se pudo leer la copia');
+            }
+            e.target.value = '';
+          }}
+        />
+        <label htmlFor="backup-file" className="inline-flex h-9 cursor-pointer items-center rounded-ctl bg-well px-3 text-[13px] font-medium hover:bg-line">
+          Restaurar una copia
+        </label>
+      </div>
+
+      <div className="border-t border-line pt-4">
+        {confirm ? (
+          <div className="flex flex-col gap-3 rounded-ctl bg-crit-wash p-3.5">
+            <p className="text-[13.5px] text-crit-ink">
+              Se borran todos los movimientos, categorías y reglas de este dispositivo. Lo que ya esté sincronizado en tu servidor no se toca.
+            </p>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={() => setConfirm(false)}>Cancelar</Button>
+              <Button size="sm" variant="danger" className="bg-surface" onClick={wipe}>Sí, borrar todo</Button>
+            </div>
+          </div>
+        ) : (
+          <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}>
+            <Trash2 size={15} aria-hidden="true" /> Borrar todo en este dispositivo
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}

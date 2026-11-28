@@ -1,0 +1,384 @@
+/* Concepto: papel y tinta. La interfaz es neutra (fríos, casi sin color) para que
+   el único color en pantalla sea el de tus categorías. El resumen del mes se lee
+   como un ticket de caja. */
+@import 'tailwindcss';
+
+/* Solo el juego de caracteres latino (castellano, catalán, euro…): la app pesa menos y abre antes. */
+@font-face {
+  font-family: 'Geist Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Geist Mono Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Bricolage Grotesque Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+:root {
+  color-scheme: light;
+  /* superficie y tinta */
+  --page: #f2f3f5;
+  --surface: #ffffff;
+  --well: #f4f5f7;
+  --ink: #14171c;
+  --ink-2: #57606c;
+  --ink-3: #6c7480;
+  --line: #e4e7eb;
+  --line-strong: #c4c9d1;
+  --grid: #eceef1;
+  --inverse: #14171c;
+  --on-inverse: #ffffff;
+  --shadow: 0 1px 2px rgba(20, 23, 28, 0.04), 0 8px 24px -12px rgba(20, 23, 28, 0.18);
+  /* categorías: 8 tonos en orden fijo + gris para «Otros» */
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --s4: #f2a600;
+  --s5: #ee7fac;
+  --s6: #008a17;
+  --s7: #6a4ce2;
+  --s8: #ec4647;
+  --s0: #b4bac3;
+  --on-s1: #ffffff;
+  --on-s2: #ffffff;
+  --on-s3: #ffffff;
+  --on-s4: #0b0b0b;
+  --on-s5: #ffffff;
+  --on-s6: #ffffff;
+  --on-s7: #ffffff;
+  --on-s8: #ffffff;
+  --on-s0: #0b0b0b;
+  /* escala neutra de un solo tono (mapa de calor): más tinta = más gasto */
+  --heat-0: #eef0f3;
+  --heat-1: #d3d8de;
+  --heat-2: #a9b0ba;
+  --heat-3: #78818d;
+  --heat-4: #48505b;
+  --heat-5: #14171c;
+  --on-heat-0: #14171c;
+  --on-heat-1: #14171c;
+  --on-heat-2: #14171c;
+  --on-heat-3: #14171c;
+  --on-heat-4: #ffffff;
+  --on-heat-5: #ffffff;
+  /* estado: siempre con icono y texto, nunca solo color */
+  --good: #0aac23;
+  --warn: #fbb315;
+  --serious: #f18a59;
+  --crit: #dc3c3d;
+  --good-ink: #006c10;
+  --crit-ink: #b42a2b;
+  --warn-ink: #8a5a00;
+  --good-wash: #e7f6ea;
+  --crit-wash: #fdecec;
+  --warn-wash: #fff4d9;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --page: #0e1013;
+    --surface: #181b20;
+    --well: #20242a;
+    --ink: #eef0f3;
+    --ink-2: #a3aab5;
+    --ink-3: #79818d;
+    --line: #2a2f37;
+    --line-strong: #454c57;
+    --grid: #252a31;
+    --inverse: #eef0f3;
+    --on-inverse: #14171c;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -14px rgba(0, 0, 0, 0.7);
+    --s1: #338ced;
+    --s2: #e76624;
+    --s3: #00a888;
+    --s4: #d28e05;
+    --s5: #e24d8b;
+    --s6: #0aac23;
+    --s7: #9887ef;
+    --s8: #eb6263;
+    --s0: #59606b;
+    --on-s1: #ffffff;
+    --on-s2: #ffffff;
+    --on-s3: #ffffff;
+    --on-s4: #ffffff;
+    --on-s5: #ffffff;
+    --on-s6: #ffffff;
+    --on-s7: #ffffff;
+    --on-s8: #ffffff;
+    --on-s0: #ffffff;
+    --heat-0: #20242a;
+    --heat-1: #353b44;
+    --heat-2: #515964;
+    --heat-3: #7a838f;
+    --heat-4: #aab1bb;
+    --heat-5: #eef0f3;
+    --on-heat-0: #eef0f3;
+    --on-heat-1: #eef0f3;
+    --on-heat-2: #eef0f3;
+    --on-heat-3: #14171c;
+    --on-heat-4: #14171c;
+    --on-heat-5: #14171c;
+    --good: #0aac23;
+    --warn: #fbb315;
+    --serious: #f18a59;
+    --crit: #dc3c3d;
+    --good-ink: #53c556;
+    --crit-ink: #f58a8a;
+    --warn-ink: #f6c453;
+    --good-wash: #12281a;
+    --crit-wash: #331a1b;
+    --warn-wash: #33290f;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0e1013;
+  --surface: #181b20;
+  --well: #20242a;
+  --ink: #eef0f3;
+  --ink-2: #a3aab5;
+  --ink-3: #79818d;
+  --line: #2a2f37;
+  --line-strong: #454c57;
+  --grid: #252a31;
+  --inverse: #eef0f3;
+  --on-inverse: #14171c;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -14px rgba(0, 0, 0, 0.7);
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+  --s5: #e24d8b;
+  --s6: #0aac23;
+  --s7: #9887ef;
+  --s8: #eb6263;
+  --s0: #59606b;
+  --on-s1: #ffffff;
+  --on-s2: #ffffff;
+  --on-s3: #ffffff;
+  --on-s4: #ffffff;
+  --on-s5: #ffffff;
+  --on-s6: #ffffff;
+  --on-s7: #ffffff;
+  --on-s8: #ffffff;
+  --on-s0: #ffffff;
+  --heat-0: #20242a;
+  --heat-1: #353b44;
+  --heat-2: #515964;
+  --heat-3: #7a838f;
+  --heat-4: #aab1bb;
+  --heat-5: #eef0f3;
+  --on-heat-0: #eef0f3;
+  --on-heat-1: #eef0f3;
+  --on-heat-2: #eef0f3;
+  --on-heat-3: #14171c;
+  --on-heat-4: #14171c;
+  --on-heat-5: #14171c;
+  --good: #0aac23;
+  --warn: #fbb315;
+  --serious: #f18a59;
+  --crit: #dc3c3d;
+  --good-ink: #53c556;
+  --crit-ink: #f58a8a;
+  --warn-ink: #f6c453;
+  --good-wash: #12281a;
+  --crit-wash: #331a1b;
+  --warn-wash: #33290f;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-well: var(--well);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-grid: var(--grid);
+  --color-inverse: var(--inverse);
+  --color-on-inverse: var(--on-inverse);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-serious: var(--serious);
+  --color-crit: var(--crit);
+  --color-good-ink: var(--good-ink);
+  --color-crit-ink: var(--crit-ink);
+  --color-warn-ink: var(--warn-ink);
+  --color-good-wash: var(--good-wash);
+  --color-crit-wash: var(--crit-wash);
+  --color-warn-wash: var(--warn-wash);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --font-sans: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Geist Variable', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --radius-card: 18px;
+  --radius-ctl: 12px;
+  --shadow-float: var(--shadow);
+}
+
+/* Las reglas van en capas: así las utilidades de Tailwind siempre pueden matizarlas. */
+@layer base {
+  :root {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+
+  /* franja bajo la barra de estado del iPhone */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 30;
+    background: var(--page);
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* etiqueta de ticket: mono, versalitas */
+  .label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+
+  /* línea de puntos entre concepto e importe, como en un ticket */
+  .leader {
+    flex: 1 1 auto;
+    min-width: 12px;
+    height: 1px;
+    align-self: flex-end;
+    margin: 0 8px 0.42em;
+    background-image: radial-gradient(circle, var(--line-strong) 1px, transparent 1.2px);
+    background-size: 6px 2px;
+    background-repeat: repeat-x;
+    background-position: left center;
+  }
+
+  /* borde inferior dentado del ticket */
+  .ticket {
+    position: relative;
+    background: var(--surface);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    box-shadow: var(--shadow);
+  }
+  .ticket::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 10px;
+    background:
+      linear-gradient(135deg, var(--surface) 50%, transparent 50%) 0 0 / 14px 10px repeat-x,
+      linear-gradient(225deg, var(--surface) 50%, transparent 50%) 0 0 / 14px 10px repeat-x;
+  }
+
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius-card);
+  }
+
+  .sheet-enter {
+    animation: sheet-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .fade-enter {
+    animation: fade-in 0.18s ease-out;
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(24px);
+      opacity: 0.6;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet-enter,
+    .fade-enter {
+      animation: none;
+    }
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* iOS amplía la página si un campo tiene menos de 16px */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

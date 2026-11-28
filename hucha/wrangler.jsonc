@@ -1,0 +1,17 @@
+{
+  // Configuración de despliegue en Cloudflare. No hay nada secreto aquí.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hucha",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  // La app (carpeta dist) y el servidor (/api) salen bajo la misma dirección.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Sin identificador: Cloudflare crea la base de datos sola en el primer despliegue.
+  "d1_databases": [{ "binding": "DB", "database_name": "hucha" }],
+  "observability": { "enabled": true }
+}
