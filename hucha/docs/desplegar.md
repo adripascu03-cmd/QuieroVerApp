@@ -18,10 +18,16 @@ Se hace una vez. Al terminar tendrás una dirección tuya (`https://hucha.<tu-cu
    | Build command | `npm run build` |
    | Deploy command | `npx wrangler deploy` |
 
+   Ojo con **Git branch** y **Root directory**: vienen rellenos con `main` y `/`, y con esos valores la compilación falla con «Could not read package.json», porque busca la app en la raíz del repositorio.
+
 4. **Save and Deploy**. Tarda uno o dos minutos. La base de datos se crea sola.
 5. Abre la dirección que te da.
 
 A partir de ahí, cada cambio que llegue a esa rama se publica solo.
+
+Todo esto se puede hacer desde el navegador del móvil.
+
+**Si ya lo creaste con los valores por defecto**: en el Worker, **Settings → Build**. En **Branch control** cambia la rama de producción, y en la configuración de build pon `hucha` en **Root directory**. «Retry build» repite la compilación anterior, así que no sirve: la siguiente subida a la rama lanza una nueva.
 
 **Si el despliegue falla por la base de datos** (un error que mencione D1 o permisos): en el panel, **Storage & Databases** → **D1** → **Create**, llámala `hucha`, copia su identificador y añádelo en `wrangler.jsonc`:
 
@@ -46,6 +52,8 @@ npm run deploy
 3. Desde ese momento los dos ven lo mismo. Sin cobertura la app sigue funcionando y sube los cambios al volver.
 
 Importante en el iPhone: instálala desde Safari y entra siempre por el icono. Safari y la app instalada guardan los datos por separado.
+
+Si empiezas por el iPhone, el orden es el mismo al revés: instala la app, crea la contraseña dentro de la app instalada (no en Safari) y luego escríbela en el ordenador.
 
 ## Límites del plan gratuito
 
