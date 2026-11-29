@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeCategorizer } from './categorize.ts';
+import { fitsSign, makeCategorizer } from './categorize.ts';
 import { defaultCategories } from './defaults.ts';
 import { cleanMerchant, parseAmount } from './text.ts';
 
@@ -64,6 +64,25 @@ describe('categorizer', () => {
     const fewer = new Set(ids);
     fewer.delete('c-super');
     expect(makeCategorizer([], fewer)('Mercadona')).toBeNull();
+  });
+});
+
+describe('signo del importe', () => {
+  it('fitsSign', () => {
+    expect(fitsSign('expense', -100, false)).toBe(true);
+    expect(fitsSign('expense', 100, false)).toBe(false);
+    expect(fitsSign('expense', 100, true)).toBe(true); // devolución con tarjeta
+    expect(fitsSign('income', 100, false)).toBe(true);
+    expect(fitsSign('income', -100, true)).toBe(false);
+    expect(fitsSign('neutral', -100, false)).toBe(true);
+    expect(fitsSign(undefined, -100, false)).toBe(false);
+  });
+  it('si la mejor coincidencia no encaja, prueba la siguiente', () => {
+    const cat = makeCategorizer([], ids);
+    const onlyIncome = (id: string) => id === 'c-nomina' || id === 'c-bizum';
+    expect(cat('BAR PEPE SL NOMINA NOVIEMBRE')).toBe('c-nomina');
+    expect(cat('Bar Pepe devolucion', onlyIncome)).toBe('c-bizum');
+    expect(cat('Bar Pepe', onlyIncome)).toBeNull();
   });
 });
 

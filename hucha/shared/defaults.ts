@@ -164,7 +164,7 @@ export const BUILTIN_RULES: Record<string, string[]> = {
     'metro', 'tmb', 'emt', 'bus', 'autobus', 'autobuses', 'alsa', 'avanza', 'cercanias',
     'renfe cercanias', 'rodalies', 'tram', 'tranvia', 'fgc', 'bicing', 'bicimad', 'tussam', 'crtm',
     'metrovalencia', 'euskotren', 'bizkaibus', 'metro bilbao', 'metro de madrid',
-    'tarjeta transporte', 't mobilitat', 'monbus', 'sagales', 'moventis', 'lime', 'dott', 'voi',
+    'tarjeta transporte', 'abono transporte', 'abono transportes', 'abono joven', 't mobilitat', 'monbus', 'sagales', 'moventis', 'lime', 'dott', 'voi',
   ],
   'c-taxi': ['uber', 'cabify', 'bolt', 'freenow', 'free now', 'taxi', 'taxis', 'pidetaxi'],
   'c-taller': [

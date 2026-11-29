@@ -25,7 +25,8 @@ describe('Trade Republic, archivo nuevo', () => {
     expect(f.skipped).toBe(1);
   });
   it('lee pagos con tarjeta: comercio, céntimos e identificador', () => {
-    expect(f.rows[0]).toMatchObject({ date: '2026-11-03', amount: -4235, description: 'MERCADONA AV. DEL PUERTO', externalId: 'tr:id-1', fallbackCategoryId: 'c-super' });
+    expect(f.rows[0]).toMatchObject({ date: '2026-11-03', amount: -4235, description: 'MERCADONA AV. DEL PUERTO', externalId: 'tr:id-1', fallbackCategoryId: 'c-super', card: true });
+    expect(f.rows[4].card).toBeUndefined(); // una transferencia no es un pago con tarjeta
     expect(f.rows[0].time).toMatch(/^\d{2}:\d{2}$/);
   });
   it('usa el tipo de comercio de la tarjeta cuando el nombre no dice nada', () => {
@@ -64,7 +65,7 @@ describe('pytr', () => {
 `);
   it('quita el prefijo y detecta inversión por el ISIN', () => {
     expect(f.format).toBe('pytr');
-    expect(f.rows[0]).toMatchObject({ date: '2024-06-03', amount: -428, merchant: 'REWE', time: '15:10' });
+    expect(f.rows[0]).toMatchObject({ date: '2024-06-03', amount: -428, merchant: 'REWE', time: '15:10', card: true });
     expect(f.rows[1].categoryId).toBe('g-inversion');
   });
 });

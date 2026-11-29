@@ -1,9 +1,9 @@
 // Todas las escrituras pasan por aquí: guardan en el dispositivo, marcan el cambio
 // como pendiente y avisan a la sincronización.
-import { makeCategorizer } from '../../shared/categorize.ts';
+import { fitsSign, makeCategorizer } from '../../shared/categorize.ts';
 import { defaultCategories } from '../../shared/defaults.ts';
 import { cleanMerchant, hashString } from '../../shared/text.ts';
-import type { Category, Rule, Tx } from '../../shared/types.ts';
+import type { Category, Kind, Rule, Tx } from '../../shared/types.ts';
 import { db, uid, type Row } from './db.ts';
 
 type Listener = () => void;
@@ -26,20 +26,30 @@ export async function ensureSeed(): Promise<void> {
   await db.categories.bulkPut(defaultCategories(1).map((c) => ({ ...c, dirty: 0 as const })));
 }
 
-export async function getCategorizer() {
+/**
+ * Clasificador automático: reglas propias y diccionario, descartando lo que no cuadra con el signo
+ * del importe (ver `fitsSign`). `kinds` dice de qué tipo es cada categoría que existe.
+ */
+export async function getAuto() {
   const [rules, cats] = await Promise.all([db.rules.toArray(), db.categories.toArray()]);
-  return makeCategorizer(rules, new Set(cats.filter((c) => !c.deleted).map((c) => c.id)));
+  const kinds = new Map<string, Kind>(cats.filter((c) => !c.deleted).map((c) => [c.id, c.kind]));
+  const categorize = makeCategorizer(rules, new Set(kinds.keys()));
+  const fits = (categoryId: string | null | undefined, amount: number, card: boolean) =>
+    Boolean(categoryId) && fitsSign(kinds.get(categoryId!), amount, card);
+  const auto = (text: string, amount: number, card = false) => categorize(text, (id) => fits(id, amount, card));
+  return { kinds, auto, fits };
 }
 
 export type TxDraft = Pick<Tx, 'date' | 'amount' | 'merchant'> &
-  Partial<Pick<Tx, 'id' | 'time' | 'categoryId' | 'note' | 'source' | 'raw' | 'manualCategory' | 'hash'>>;
+  Partial<Pick<Tx, 'id' | 'time' | 'categoryId' | 'note' | 'source' | 'raw' | 'manualCategory' | 'hash' | 'card'>>;
 
 export async function saveTx(draft: TxDraft): Promise<string> {
   const existing = draft.id ? await db.txs.get(draft.id) : undefined;
   let categoryId = draft.categoryId;
   let manualCategory = draft.manualCategory ?? existing?.manualCategory ?? false;
   if (categoryId === undefined) {
-    categoryId = existing?.categoryId ?? (await getCategorizer())(draft.merchant);
+    const card = draft.card ?? existing?.card ?? draft.source === 'applepay';
+    categoryId = existing?.categoryId ?? (await getAuto()).auto(draft.merchant, draft.amount, card);
   } else if (!existing || existing.categoryId !== categoryId) {
     manualCategory = draft.manualCategory ?? true;
   }
@@ -55,6 +65,7 @@ export async function saveTx(draft: TxDraft): Promise<string> {
     note: draft.note?.trim() || undefined,
     source: draft.source ?? existing?.source ?? 'manual',
     manualCategory,
+    card: draft.card ?? existing?.card,
     hash: draft.hash ?? existing?.hash,
     updatedAt: Date.now(),
     deleted: false,
@@ -165,9 +176,15 @@ export async function rememberMerchant(merchant: string, categoryId: string): Pr
   return recategorize({ onlyMerchant: pattern, overrideManual: true });
 }
 
-/** Vuelve a pasar las reglas por los movimientos. No toca los que clasificaste a mano salvo que se pida. */
-export async function recategorize(opts: { onlyMerchant?: string; overrideManual?: boolean; onlyUncategorized?: boolean } = {}): Promise<number> {
-  const categorize = await getCategorizer();
+/**
+ * Vuelve a pasar las reglas por los movimientos. No toca los que tienen la categoría fijada
+ * (a mano o por el tipo de movimiento) salvo que se pida. Si la categoría actual no cuadra con el
+ * signo del importe y no hay otra mejor, el movimiento queda sin clasificar.
+ */
+export async function recategorize(
+  opts: { onlyMerchant?: string; overrideManual?: boolean; onlyUncategorized?: boolean; onlyMisfits?: boolean } = {},
+): Promise<number> {
+  const { auto, fits } = await getAuto();
   const single = opts.onlyMerchant
     ? makeCategorizer([{ id: 'x', pattern: opts.onlyMerchant, categoryId: 'x', updatedAt: 0 }], new Set(['x']))
     : null;
@@ -180,15 +197,51 @@ export async function recategorize(opts: { onlyMerchant?: string; overrideManual
       if (single && !single(t.merchant) && !single(t.raw ?? '')) continue;
       if (t.manualCategory && !opts.overrideManual) continue;
       if (opts.onlyUncategorized && t.categoryId) continue;
-      const next = categorize(t.merchant) ?? (t.raw ? categorize(t.raw) : null);
-      if (next && next !== t.categoryId) {
-        await db.txs.update(t.id, { categoryId: next, manualCategory: false, updatedAt: now, dirty: 1 });
+      const card = Boolean(t.card) || t.source === 'applepay';
+      const currentFits = !t.categoryId || fits(t.categoryId, t.amount, card);
+      if (opts.onlyMisfits && currentFits) continue;
+      const next = auto(t.merchant, t.amount, card) ?? (t.raw ? auto(t.raw, t.amount, card) : null);
+      const target = next ?? (currentFits ? t.categoryId : null);
+      if (target !== t.categoryId) {
+        await db.txs.update(t.id, { categoryId: target, manualCategory: false, updatedAt: now, dirty: 1 });
         count++;
       }
     }
   });
   if (count) changed();
   return count;
+}
+
+/** Nombres que pone el importador de Trade Republic a los movimientos cuyo tipo ya dice qué son. */
+const TR_PRESETS: [RegExp, string][] = [
+  [/^(Compra|Venta|Saveback|Inversión)( |$)/, 'g-inversion'],
+  [/^(Dividendo|Intereses|Reparto|Rendimiento)( |$)/, 'c-intereses'],
+  [/^Recarga de saldo$/, 'g-traspasos'],
+  [/^Impuestos Trade Republic$/, 'c-comisiones'],
+];
+
+/**
+ * Repara datos guardados con versiones anteriores. Se puede ejecutar siempre: no cambia nada si todo está bien.
+ *  1. Movimientos de Trade Republic cuyo tipo fija la categoría (compras y ventas de valores, intereses,
+ *     recargas): antes las reglas podían moverlos («Venta Amazon» acababa restando gasto en compras).
+ *     Se devuelven a su sitio y se fijan.
+ *  2. Categorías puestas automáticamente que no cuadran con el signo del importe.
+ */
+export async function repairData(): Promise<number> {
+  const { kinds } = await getAuto();
+  const now = Date.now();
+  let count = 0;
+  await db.transaction('rw', db.txs, async () => {
+    for (const t of await db.txs.toArray()) {
+      if (t.deleted || t.manualCategory || t.source !== 'import' || !t.hash?.startsWith('tr:')) continue;
+      const preset = TR_PRESETS.find(([re]) => re.test(t.merchant))?.[1];
+      if (!preset || !kinds.has(preset)) continue;
+      await db.txs.update(t.id, { categoryId: preset, manualCategory: true, updatedAt: now, dirty: 1 });
+      count++;
+    }
+  });
+  if (count) changed();
+  return count + (await recategorize({ onlyMisfits: true }));
 }
 
 export async function setSetting(key: string, value: unknown): Promise<void> {
@@ -210,6 +263,8 @@ export interface ImportCandidate {
   fallbackCategoryId?: string | null;
   /** Tipo de movimiento según el banco. */
   type?: string;
+  /** Pago con tarjeta: si el importe es positivo, es una devolución. */
+  card?: boolean;
   /** Identificador del banco: la mejor clave para no duplicar. */
   externalId?: string;
 }
@@ -221,7 +276,10 @@ export function candidateHash(c: ImportCandidate, occurrence: number): string {
 
 export interface ImportResult {
   added: number;
+  /** Ya importados antes y sin nada que cambiar. */
   duplicates: number;
+  /** Ya importados antes, pero con la clasificación puesta al día (solo los que no has tocado tú). */
+  updated: number;
   /** Pagos que ya estaban apuntados (por Apple Pay o a mano) y se han fusionado en vez de duplicarse. */
   merged: number;
 }
@@ -231,13 +289,21 @@ export interface ImportResult {
  * y los pagos que ya entraron por Apple Pay o a mano el mismo día (±1) con el mismo importe.
  */
 export async function importTxs(candidates: ImportCandidate[]): Promise<ImportResult> {
-  const categorize = await getCategorizer();
-  const categoryIds = new Set((await db.categories.toArray()).filter((c) => !c.deleted).map((c) => c.id));
+  const { kinds, auto, fits } = await getAuto();
   const now = Date.now();
-  const result: ImportResult = { added: 0, duplicates: 0, merged: 0 };
+  const result: ImportResult = { added: 0, duplicates: 0, updated: 0, merged: 0 };
+
+  /** La categoría que le toca a un movimiento del extracto y si queda fijada por su tipo. */
+  const classify = (c: ImportCandidate, merchant: string) => {
+    const card = Boolean(c.card);
+    if (c.categoryId && kinds.has(c.categoryId)) return { categoryId: c.categoryId, fixed: true, card };
+    const fallback = fits(c.fallbackCategoryId, c.amount, card) ? c.fallbackCategoryId! : null;
+    return { categoryId: auto(merchant, c.amount, card) ?? auto(c.description, c.amount, card) ?? fallback, fixed: false, card };
+  };
+
   await db.transaction('rw', db.txs, async () => {
     const existing = (await db.txs.toArray()).filter((t) => !t.deleted);
-    const hashes = new Set(existing.map((t) => t.hash).filter(Boolean));
+    const byHash = new Map(existing.filter((t) => t.hash).map((t) => [t.hash!, t]));
     const unmatched = existing.filter((t) => !t.hash && t.source !== 'demo');
     const seen = new Map<string, number>();
     for (const c of candidates) {
@@ -245,33 +311,47 @@ export async function importTxs(candidates: ImportCandidate[]): Promise<ImportRe
       const occurrence = seen.get(base) ?? 0;
       seen.set(base, occurrence + 1);
       const hash = candidateHash(c, occurrence);
-      if (hashes.has(hash)) {
-        result.duplicates++;
+      const merchant = c.merchant ?? cleanMerchant(c.description);
+
+      const known = byHash.get(hash);
+      if (known) {
+        // ya estaba: si no lo has tocado tú, se le pone al día la clasificación
+        const next = classify(c, known.merchant);
+        const patch: Partial<Row<Tx>> = {};
+        if (next.card && !known.card) patch.card = true;
+        if (!known.manualCategory && (known.categoryId !== next.categoryId || next.fixed)) {
+          patch.categoryId = next.categoryId;
+          patch.manualCategory = next.fixed;
+        }
+        if (Object.keys(patch).length > 0) {
+          await db.txs.update(known.id, { ...patch, updatedAt: now, dirty: 1 });
+          result.updated++;
+        } else {
+          result.duplicates++;
+        }
         continue;
       }
+
       const twinIdx = unmatched.findIndex((t) => t.amount === c.amount && Math.abs(daysBetween(t.date, c.date)) <= 1);
       if (twinIdx >= 0) {
         const twin = unmatched.splice(twinIdx, 1)[0];
-        await db.txs.update(twin.id, { hash, raw: twin.raw ?? c.description, updatedAt: now, dirty: 1 });
-        hashes.add(hash);
+        await db.txs.update(twin.id, { hash, raw: twin.raw ?? c.description, card: twin.card || c.card || undefined, updatedAt: now, dirty: 1 });
         result.merged++;
         continue;
       }
-      const merchant = c.merchant ?? cleanMerchant(c.description);
-      const categoryId =
-        c.categoryId && categoryIds.has(c.categoryId)
-          ? c.categoryId
-          : (categorize(merchant) ?? categorize(c.description) ??
-            (c.fallbackCategoryId && categoryIds.has(c.fallbackCategoryId) ? c.fallbackCategoryId : null));
-      await db.txs.put({
+
+      const cls = classify(c, merchant);
+      const row: Row<Tx> = {
         id: uid(), date: c.date, time: c.time, amount: c.amount, merchant, raw: c.description,
-        categoryId, source: 'import', hash, updatedAt: now, dirty: 1,
-      });
-      hashes.add(hash);
+        categoryId: cls.categoryId, manualCategory: cls.fixed, card: cls.card || undefined,
+        source: 'import', hash, updatedAt: now, dirty: 1,
+      };
+      await db.txs.put(row);
+      byHash.set(hash, row);
       result.added++;
     }
   });
-  if (result.added || result.merged) changed();
+  if (result.added || result.merged || result.updated) changed();
   return result;
 }
 

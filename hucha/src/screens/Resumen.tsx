@@ -72,7 +72,7 @@ export function Resumen() {
 
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <Ticket summary={summary} pace={pace} month={month} isCurrent={monthOf(now) === month} now={now} />
+          <Ticket summary={summary} pace={pace} month={month} isCurrent={monthOf(now) === month} now={now} onAudit={() => showTxs({ kind: 'expense' })} />
         </div>
         <ChartCard
           className="lg:col-span-7"
@@ -210,13 +210,14 @@ function paceSentence(pace: Pace, month: string): string {
 
 /** El resumen del mes, impreso como un ticket de caja. */
 function Ticket({
-  summary, pace, month, isCurrent, now,
+  summary, pace, month, isCurrent, now, onAudit,
 }: {
   summary: MonthSummary;
   pace: Pace;
   month: string;
   isCurrent: boolean;
   now: string;
+  onAudit: () => void;
 }) {
   const d = pace.deltaVsPrevious;
   const prev = monthName(addMonths(month, -1));
@@ -262,6 +263,9 @@ function Ticket({
           )}
         </div>
       </dl>
+      <button type="button" onClick={onAudit} className="-mt-2 self-start text-[13px] font-medium text-ink-2 underline underline-offset-2 hover:text-ink">
+        Ver qué movimientos cuentan como gasto
+      </button>
     </section>
   );
 }

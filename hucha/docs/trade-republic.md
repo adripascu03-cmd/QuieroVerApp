@@ -17,9 +17,18 @@ Qué hace la app con cada tipo de movimiento:
 | Compra o venta de valores, plan de inversión, Saveback | «Inversión y ahorro»: no cuenta como gasto. |
 | Intereses y dividendos | Ingreso, en «Intereses y dividendos». |
 | Recarga de saldo con tarjeta | «Traspasos»: no cuenta. |
-| Transferencias y recibos | Sin clasificar la primera vez. Ponle categoría, marca «usar siempre» y ya no vuelve a preguntar (la nómina, el alquiler…). |
+| Transferencias y recibos | Si el concepto da una pista clara (nómina, alquiler) se clasifican; si no, quedan sin clasificar la primera vez. Ponles categoría, marca «usar siempre» y ya no vuelve a preguntar. |
 
-Puedes importar el mismo periodo las veces que quieras: cada movimiento lleva el identificador de Trade Republic y no se duplica. Si un pago ya estaba apuntado por Apple Pay o a mano (mismo importe, mismo día o el de al lado), se une al del extracto.
+Lo que no tiene categoría no se pierde: si sale dinero cuenta como gasto y si entra cuenta como ingreso, hasta que le pongas la suya.
+
+Dos reglas evitan que una coincidencia de palabras descuadre el mes:
+
+- **El sentido del dinero manda.** Una transferencia que recibes de «Bar Pepe SL» no resta gasto en bares, y un pago no se apunta como ingreso. La única entrada de dinero que resta gasto es la devolución de un pago con tarjeta.
+- **El tipo de movimiento fija la categoría.** Comprar o vender acciones de Amazon es inversión, no una compra en Amazon, y las reglas no lo cambian.
+
+Para ver exactamente qué ha contado la app, en **Movimientos** están los filtros «Gastos», «Ingresos» y «No cuentan», cada uno con su total del mes.
+
+Puedes importar el mismo periodo las veces que quieras: cada movimiento lleva el identificador de Trade Republic y no se duplica. Al reimportar, la clasificación de los movimientos que no has tocado a mano se pone al día. Si un pago ya estaba apuntado por Apple Pay o a mano (mismo importe, mismo día o el de al lado), se une al del extracto.
 
 El lector está probado con seis exportaciones reales anonimizadas (las dos variantes del formato que existen). Si tu archivo no entra, la app dice qué columnas ha encontrado.
 

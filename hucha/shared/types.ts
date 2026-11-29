@@ -36,8 +36,13 @@ export interface Tx {
   categoryId: string | null;
   note?: string;
   source: TxSource;
-  /** La categoría la puso la persona a mano: las reglas no la cambian. */
+  /**
+   * La categoría está fijada y las reglas no la cambian: la puso la persona a mano, o viene dada
+   * por el tipo de movimiento del banco (una compra de acciones es inversión, se llame como se llame).
+   */
   manualCategory?: boolean;
+  /** Pago con tarjeta. Aquí un importe positivo es una devolución y resta gasto. */
+  card?: boolean;
   /** Huella para no duplicar al importar. */
   hash?: string;
   updatedAt: number;

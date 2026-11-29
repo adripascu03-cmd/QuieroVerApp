@@ -6,7 +6,7 @@ import { Button, CatChip, EmptyState, MonthSwitcher, Swatch } from '../component
 import { useApp } from '../lib/app.tsx';
 import { useData } from '../lib/data.tsx';
 import { monthOf } from '../lib/dates.ts';
-import { dayLabel, money, moneySigned, monthName } from '../lib/format.ts';
+import { dayLabel, money, money0, moneySigned, monthName } from '../lib/format.ts';
 import { NONE_ID, groupOf, kindOf, type CatIndex } from '../lib/stats.ts';
 
 export function Movimientos() {
@@ -36,6 +36,7 @@ export function Movimientos() {
       );
     }
     if (filter.day) base = base.filter((t) => t.date === filter.day);
+    if (filter.kind) base = base.filter((t) => kindOf(idx, t) === filter.kind);
     return base.slice(0, 400);
   }, [txs, inMonth, idx, query, searching, filter]);
 
@@ -58,7 +59,18 @@ export function Movimientos() {
     return idx.groups.filter((g) => seen.has(g.id));
   }, [inMonth, idx]);
   const uncategorizedCount = inMonth.filter((t) => !t.categoryId || !idx.byId.has(t.categoryId)).length;
-  const hasFilter = Boolean(filter.groupId || filter.day || filter.uncategorized);
+  const hasFilter = Boolean(filter.groupId || filter.day || filter.uncategorized || filter.kind);
+  // cómo se reparte el mes: es la cuenta exacta que usa el Resumen
+  const tally = useMemo(() => {
+    const t = { expense: 0, income: 0, neutral: 0 };
+    for (const x of inMonth) {
+      const k = kindOf(idx, x);
+      if (k === 'expense') t.expense += -x.amount;
+      else if (k === 'income') t.income += x.amount;
+      else t.neutral += 1;
+    }
+    return t;
+  }, [inMonth, idx]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -82,6 +94,17 @@ export function Movimientos() {
 
         <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 lg:mx-0 lg:flex-wrap lg:px-0">
           <Chip on={!hasFilter} onClick={() => setFilter({ query })}>Todos</Chip>
+          <Chip on={filter.kind === 'expense'} onClick={() => setFilter({ query, kind: filter.kind === 'expense' ? undefined : 'expense' })}>
+            Gastos · {money0(tally.expense)}
+          </Chip>
+          <Chip on={filter.kind === 'income'} onClick={() => setFilter({ query, kind: filter.kind === 'income' ? undefined : 'income' })}>
+            Ingresos · {money0(tally.income)}
+          </Chip>
+          {(tally.neutral > 0 || filter.kind === 'neutral') && (
+            <Chip on={filter.kind === 'neutral'} onClick={() => setFilter({ query, kind: filter.kind === 'neutral' ? undefined : 'neutral' })}>
+              No cuentan · {tally.neutral}
+            </Chip>
+          )}
           {filter.day && (
             <Chip on onClick={() => setFilter({ ...filter, day: undefined })}>
               {dayLabel(filter.day)} <X size={14} aria-label="Quitar filtro" />
@@ -173,7 +196,8 @@ export function TxRow({ t, idx, onOpen }: { t: Tx; idx: CatIndex; onOpen: () => 
           </span>
         </span>
         <span className={`tnum shrink-0 text-[15px] font-semibold ${t.amount > 0 && kind !== 'neutral' ? 'text-good-ink' : kind === 'neutral' ? 'text-ink-2' : ''}`}>
-          {t.amount > 0 ? moneySigned(t.amount) : money(-t.amount)}
+          {/* un gasto se lee sin signo; todo lo demás lo lleva, para que se vea si entra o sale */}
+          {kind === 'expense' && t.amount < 0 ? money(-t.amount) : moneySigned(t.amount)}
         </span>
       </button>
     </li>

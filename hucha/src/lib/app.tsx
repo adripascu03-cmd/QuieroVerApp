@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Tx } from '../../shared/types.ts';
+import type { Kind, Tx } from '../../shared/types.ts';
 import type { Route } from './hooks.ts';
 
 export interface TxFilter {
@@ -7,6 +7,8 @@ export interface TxFilter {
   groupId?: string;
   day?: string;
   uncategorized?: boolean;
+  /** Solo lo que cuenta como gasto, como ingreso, o lo que no cuenta. */
+  kind?: Kind;
 }
 
 export interface ToastMsg {
@@ -33,4 +35,6 @@ export const useApp = () => useContext(AppContext);
 
 /** true cuando la app corre como vista previa de un solo archivo (sin servidor ni instalación). */
 export const IS_PREVIEW: boolean = __PREVIEW__;
+export const APP_VERSION: string = __APP_VERSION__;
 declare const __PREVIEW__: boolean;
+declare const __APP_VERSION__: string;

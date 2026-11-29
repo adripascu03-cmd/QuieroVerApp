@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import pkg from './package.json' with { type: 'json' };
 
 // Dos formas de construir la app:
 //  - `npm run build`          → la app real (PWA instalable, con service worker).
@@ -43,7 +44,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins,
-    define: { __PREVIEW__: JSON.stringify(isPreview) },
+    define: { __PREVIEW__: JSON.stringify(isPreview), __APP_VERSION__: JSON.stringify(pkg.version) },
     build: {
       outDir: isPreview ? 'dist-preview' : 'dist',
       assetsInlineLimit: isPreview ? 100_000_000 : 4096,

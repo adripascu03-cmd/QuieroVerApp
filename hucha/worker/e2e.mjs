@@ -90,6 +90,11 @@ step('un pago de Apple Pay se apunta, se clasifica y no se duplica si el atajo r
 
 r = await call('/ingest', { token: pay, body: { amount: '€8.90', merchant: 'LS Tot Bo SCP' } });
 assert.equal(r.data.category, 'Mascotas', 'las reglas propias también valen en el servidor');
+// un pago nunca cae en una categoría de ingresos por una coincidencia de palabras
+r = await call('/ingest', { token: pay, body: { amount: '5,46 €', merchant: 'ABONO TRANSPORTE CRTM' } });
+assert.equal(r.data.category, 'Transporte público');
+r = await call('/ingest', { token: pay, body: { amount: '3,00 €', merchant: 'Refund Desk Kiosk' } });
+assert.equal(r.data.category, null);
 r = await call('/ingest', { token: pay, body: { merchant: 'Sin importe' } });
 assert.equal(r.status, 400);
 r = await call(`/ingest?amount=${encodeURIComponent('5,00 €')}&merchant=Bar%20Pepe&key=${pay}`);
@@ -97,16 +102,16 @@ assert.equal(r.data.category, 'Cafés y bares');
 step('reglas propias, errores claros y llamada por dirección');
 
 r = await call(`/sync?since=${rev2}`, { token: phone });
-assert.equal(r.data.docs.length, 3);
-assert.ok(r.data.docs.every((d) => d.data.source === 'applepay' && d.data.amount < 0));
+assert.equal(r.data.docs.length, 5);
+assert.ok(r.data.docs.every((d) => d.data.source === 'applepay' && d.data.amount < 0 && d.data.card === true));
 step('los pagos llegan a la app en la siguiente sincronización');
 
 r = await call('/summary', { token: widget });
 assert.equal(r.status, 200);
-assert.equal(r.data.spent, 1399 + 2340 + 890 + 500);
+assert.equal(r.data.spent, 1399 + 2340 + 890 + 500 + 546 + 300);
 assert.equal(r.data.groups[0].name, 'Comida');
 assert.equal(r.data.budget, 5000);
-assert.equal(r.data.recent.length, 4);
+assert.equal(r.data.recent.length, 5);
 step('el widget recibe el resumen del mes');
 
 // borrar una categoría de serie: el servidor deja de usarla al clasificar

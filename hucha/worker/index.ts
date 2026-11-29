@@ -1,7 +1,7 @@
 // Servidor de Hucha: un Cloudflare Worker con una base de datos D1.
 // Hace tres cosas: guarda y reparte los cambios entre tus dispositivos, recibe los pagos
 // que manda el atajo de Apple Pay, y da el resumen del mes al widget.
-import { makeCategorizer } from '../shared/categorize.ts';
+import { fitsSign, makeCategorizer } from '../shared/categorize.ts';
 import { defaultCategories } from '../shared/defaults.ts';
 import { cleanMerchant, normalize, parseAmount } from '../shared/text.ts';
 import type { Category, Rule, SyncDoc, Tx } from '../shared/types.ts';
@@ -338,8 +338,9 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
       const merchant = cleanMerchant(rawMerchant);
       tx = {
         id: crypto.randomUUID(), date, time: now.time, amount, merchant, raw: rawMerchant,
-        categoryId: categorize(rawMerchant),
-        source: 'applepay', updatedAt: Date.now(),
+        // un pago no puede caer en una categoría de ingresos por una coincidencia de palabras
+        categoryId: categorize(rawMerchant, (id) => fitsSign(idx.byId.get(id)?.kind, amount, true)),
+        card: true, source: 'applepay', updatedAt: Date.now(),
       };
       await writeDocs(env, [{ kind: 'tx', id: tx.id, updatedAt: tx.updatedAt, deleted: false, data: tx }]);
     }

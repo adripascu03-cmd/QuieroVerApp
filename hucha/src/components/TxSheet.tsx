@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { makeCategorizer } from '../../shared/categorize.ts';
+import { fitsSign, makeCategorizer } from '../../shared/categorize.ts';
 import { parseAmount } from '../../shared/text.ts';
 import type { Tx } from '../../shared/types.ts';
 import { useApp } from '../lib/app.tsx';
@@ -28,7 +28,19 @@ export function TxSheet({ tx, onClose }: { tx?: Tx; onClose: () => void }) {
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
 
-  const suggestion = merchant.trim() ? categorize(merchant) : null;
+  const direction = sign === 'expense' ? -1 : 1;
+  const fits = (id: string | null) => Boolean(id) && fitsSign(idx.byId.get(id!)?.kind, direction, false);
+  const suggestion = merchant.trim() ? categorize(merchant, fits) : null;
+
+  // al pasar de gasto a ingreso (o al revés), una categoría que ya no encaja se suelta
+  const changeSign = (next: Sign) => {
+    setSign(next);
+    const kind = categoryId ? idx.byId.get(categoryId)?.kind : undefined;
+    if (picked && !fitsSign(kind, next === 'expense' ? -1 : 1, false)) {
+      setCategoryId(null);
+      setPicked(false);
+    }
+  };
   const effectiveCategory = picked ? categoryId : suggestion;
   const catName = effectiveCategory ? idx.byId.get(effectiveCategory)?.name : null;
   const canRemember = Boolean(merchant.trim() && effectiveCategory && effectiveCategory !== suggestion);
@@ -100,7 +112,7 @@ export function TxSheet({ tx, onClose }: { tx?: Tx; onClose: () => void }) {
       >
         <div className="flex flex-col items-center gap-3 pt-1">
           <Segmented
-            label="Tipo de movimiento" value={sign} onChange={setSign}
+            label="Tipo de movimiento" value={sign} onChange={changeSign}
             options={[{ value: 'expense', label: 'Gasto' }, { value: 'income', label: 'Ingreso' }]}
           />
           <label className="flex w-full items-baseline justify-center gap-2">

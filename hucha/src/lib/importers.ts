@@ -130,7 +130,7 @@ function parseTradeRepublic(rows: Row[]): ParsedFile {
     if (type.startsWith('CARD_')) {
       // el comercio viene en `name` (archivo nuevo) o en `description` (archivo antiguo)
       const merchant = name || description || 'Pago con tarjeta';
-      out.push({ ...base, description: merchant, fallbackCategoryId: categoryFromMcc(r.mcc_code) });
+      out.push({ ...base, description: merchant, card: true, fallbackCategoryId: categoryFromMcc(r.mcc_code) });
     } else if ((r.category ?? '').toUpperCase() === 'TRADING' || TR_INVEST.has(type)) {
       const verb = type === 'BUY' ? 'Compra' : type === 'SELL' ? 'Venta' : type === 'BENEFITS_SAVEBACK' ? 'Saveback' : 'Inversión';
       out.push({ ...base, description: description || name, merchant: name ? `${verb} ${name}` : verb, categoryId: 'g-inversion' });
@@ -177,9 +177,10 @@ function parsePytr(fields: string[], rows: Row[]): ParsedFile {
     const dash = note.indexOf(' - ');
     const merchant = dash > 0 ? note.slice(dash + 3).trim() : note;
     const invest = Boolean((r[isinCol] ?? '').trim());
+    const card = dash > 0 && /card|tarjeta|karte|carte|carta/i.test(note.slice(0, dash));
     out.push({
       date, amount, time: time && time !== '00:00' ? time : undefined,
-      description: note || type, merchant: merchant || type, type,
+      description: note || type, merchant: merchant || type, type, card,
       categoryId: invest ? 'g-inversion' : undefined,
     });
   }

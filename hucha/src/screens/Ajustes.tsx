@@ -1,7 +1,7 @@
 import { ChevronRight, Cloud, CloudOff, Copy, FileUp, KeyRound, RefreshCw, Smartphone, Tags, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Field, IconButton, Segmented, inputClass } from '../components/ui.tsx';
-import { IS_PREVIEW, useApp } from '../lib/app.tsx';
+import { APP_VERSION, IS_PREVIEW, useApp } from '../lib/app.tsx';
 import { useData } from '../lib/data.tsx';
 import { db } from '../lib/db.ts';
 import { loadDemo } from '../lib/demo.ts';
@@ -39,6 +39,7 @@ export function Ajustes() {
           {!IS_PREVIEW && <ThemeCard />}
         </div>
       </div>
+      <p className="label text-center">Hucha {APP_VERSION}</p>
     </div>
   );
 }
@@ -77,7 +78,7 @@ function ImportCard() {
     const r = await importTxs(parsed.rows);
     setResult(r);
     setParsed(null);
-    toast(`${r.added} movimientos importados`);
+    toast(r.added > 0 ? `${r.added} movimientos importados` : r.updated > 0 ? `${r.updated} movimientos puestos al día` : 'No había nada nuevo');
     if (input.current) input.current.value = '';
   };
 
@@ -135,6 +136,7 @@ function ImportCard() {
       {result && (
         <p role="status" className="rounded-ctl bg-good-wash px-3 py-2.5 text-[13.5px] text-good-ink">
           {result.added} nuevos.
+          {result.updated > 0 && ` ${result.updated} que ya tenías, con la clasificación puesta al día.`}
           {result.merged > 0 && ` ${result.merged} ya estaban apuntados (Apple Pay o a mano) y se han unido.`}
           {result.duplicates > 0 && ` ${result.duplicates} ya importados antes, sin cambios.`}
         </p>

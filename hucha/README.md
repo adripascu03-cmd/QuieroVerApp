@@ -39,7 +39,7 @@ npm run dev:server   # el servidor, en http://localhost:8787 (en otra terminal)
 ## Comprobaciones
 
 ```
-npm test             # 74 pruebas: importes, clasificador, cálculos, importadores, almacenamiento
+npm test             # 83 pruebas: importes, clasificador, cálculos, importadores, almacenamiento
 npm run typecheck
 node worker/e2e.mjs  # servidor de punta a punta; necesita `npm run dev:server` sobre una base vacía
 ```
