@@ -4,7 +4,7 @@ import { parseAmount } from '../../shared/text.ts';
 import { Meter } from '../charts/Bars.tsx';
 import { ChartCard } from '../charts/ChartCard.tsx';
 import { ForecastChart } from '../charts/ForecastChart.tsx';
-import { Button, Card, CatChip, EmptyState, Field, Sheet, inputClass } from '../components/ui.tsx';
+import { Button, Card, CatChip, Counter, EmptyState, Field, Sheet, inputClass } from '../components/ui.tsx';
 import { useApp } from '../lib/app.tsx';
 import { useData, useSetting } from '../lib/data.tsx';
 import { addMonths, currentMonth, today } from '../lib/dates.ts';
@@ -66,7 +66,9 @@ export function Ahorro() {
       <div className="grid gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-5">
           <span className="label">Ahorras de media al mes</span>
-          <p className="text-[52px] leading-none font-semibold tracking-[-0.03em]">{moneySigned(base.avgNet)}</p>
+          <p className="text-[52px] leading-none font-semibold tracking-[-0.03em]" aria-label={moneySigned(base.avgNet)}>
+            <Counter value={base.avgNet} format={moneySigned} />
+          </p>
           <p className="text-[13.5px] text-ink-2">{basisText}</p>
           {base.basis.length > 1 && (
             <dl className="flex flex-col gap-1.5 text-[14px]">

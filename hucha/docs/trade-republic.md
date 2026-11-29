@@ -28,6 +28,8 @@ Dos reglas evitan que una coincidencia de palabras descuadre el mes:
 
 Para ver exactamente qué ha contado la app, en **Movimientos** están los filtros «Gastos», «Ingresos» y «No cuentan», cada uno con su total del mes.
 
+Antes de importar, **«Ver qué trae el archivo y cómo se va a contar»** enseña, por meses y por tipo de movimiento, cuánto dinero entra y sale según el archivo y cuánto de eso sumará como ingreso o como gasto. No muestra nombres ni conceptos, solo totales, así que sirve para pedir ayuda si algo no cuadra.
+
 Puedes importar el mismo periodo las veces que quieras: cada movimiento lleva el identificador de Trade Republic y no se duplica. Al reimportar, la clasificación de los movimientos que no has tocado a mano se pone al día. Si un pago ya estaba apuntado por Apple Pay o a mano (mismo importe, mismo día o el de al lado), se une al del extracto.
 
 El lector está probado con seis exportaciones reales anonimizadas (las dos variantes del formato que existen). Si tu archivo no entra, la app dice qué columnas ha encontrado.

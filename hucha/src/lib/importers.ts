@@ -12,6 +12,14 @@ export interface ParsedFile {
   rows: ImportCandidate[];
   /** Filas que no se han podido leer o que no mueven dinero. */
   skipped: number;
+  /** Motivo → cuántas filas se han dejado fuera por él. */
+  skippedWhy: Record<string, number>;
+  /** Cabeceras del archivo, tal como vienen. */
+  columns: string[];
+}
+
+function tally(why: Record<string, number>, reason: string) {
+  why[reason] = (why[reason] ?? 0) + 1;
 }
 
 type Row = Record<string, string>;
@@ -29,9 +37,12 @@ function parseCsv(text: string): { fields: string[]; rows: Row[] } {
 export function parseStatement(text: string): ParsedFile {
   const { fields, rows } = parseCsv(text);
   const has = (...names: string[]) => names.every((n) => fields.includes(n));
-  if (has('datetime', 'date', 'category', 'type', 'amount', 'transaction_id')) return parseTradeRepublic(rows);
-  if (has('isin', 'isin2') && fields.length >= 8) return parsePytr(fields, rows);
-  return parseGeneric(fields, rows);
+  const parsed = has('datetime', 'date', 'category', 'type', 'amount', 'transaction_id')
+    ? parseTradeRepublic(rows)
+    : has('isin', 'isin2') && fields.length >= 8
+      ? parsePytr(fields, rows)
+      : parseGeneric(fields, rows);
+  return { ...parsed, columns: fields };
 }
 
 // ---------------------------------------------------------------- Trade Republic
@@ -107,16 +118,27 @@ function transferParty(description: string): string {
   return (m?.[1] ?? '').trim();
 }
 
-function parseTradeRepublic(rows: Row[]): ParsedFile {
+function parseTradeRepublic(rows: Row[]): Omit<ParsedFile, 'columns'> {
   const out: ImportCandidate[] = [];
-  let skipped = 0;
+  const skippedWhy: Record<string, number> = {};
   for (const r of rows) {
-    const amount = Math.round(Number(r.amount) * 100);
-    const date = (r.date ?? '').slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(amount) || amount === 0) {
-      skipped++;
+    // el archivo oficial usa punto decimal; si alguna variante trae coma, también se entiende
+    const rawAmount = (r.amount ?? '').trim();
+    const cents = /^-?\d+(\.\d+)?$/.test(rawAmount) ? Math.round(Number(rawAmount) * 100) : parseAmount(rawAmount);
+    const date = parseDate(r.date ?? '') ?? parseDate(r.datetime ?? '');
+    if (!date) {
+      tally(skippedWhy, 'fecha que no entiendo');
       continue;
     }
+    if (cents === null) {
+      tally(skippedWhy, rawAmount ? 'importe que no entiendo' : 'sin importe');
+      continue;
+    }
+    if (cents === 0) {
+      tally(skippedWhy, 'importe cero');
+      continue;
+    }
+    const amount = cents;
     const type = (r.type ?? '').toUpperCase();
     const name = (r.name ?? '').trim();
     const description = (r.description ?? '').trim();
@@ -154,20 +176,25 @@ function parseTradeRepublic(rows: Row[]): ParsedFile {
       });
     }
   }
-  return { format: 'traderepublic', formatLabel: 'Exportación de Trade Republic', rows: out, skipped };
+  const skipped = Object.values(skippedWhy).reduce((a, b) => a + b, 0);
+  return { format: 'traderepublic', formatLabel: 'Exportación de Trade Republic', rows: out, skipped, skippedWhy };
 }
 
 // ---------------------------------------------------------------- pytr
 
-function parsePytr(fields: string[], rows: Row[]): ParsedFile {
+function parsePytr(fields: string[], rows: Row[]): Omit<ParsedFile, 'columns'> {
   const [dateCol, typeCol, valueCol, noteCol, isinCol] = fields;
   const out: ImportCandidate[] = [];
-  let skipped = 0;
+  const skippedWhy: Record<string, number> = {};
   for (const r of rows) {
     const date = (r[dateCol] ?? '').slice(0, 10);
     const amount = parseAmount(r[valueCol]);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !amount) {
-      skipped++;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      tally(skippedWhy, 'fecha que no entiendo');
+      continue;
+    }
+    if (!amount) {
+      tally(skippedWhy, 'sin importe');
       continue;
     }
     const note = (r[noteCol] ?? '').trim();
@@ -184,7 +211,8 @@ function parsePytr(fields: string[], rows: Row[]): ParsedFile {
       categoryId: invest ? 'g-inversion' : undefined,
     });
   }
-  return { format: 'pytr', formatLabel: 'Exportación de pytr', rows: out, skipped };
+  const skipped = Object.values(skippedWhy).reduce((a, b) => a + b, 0);
+  return { format: 'pytr', formatLabel: 'Exportación de pytr', rows: out, skipped, skippedWhy };
 }
 
 // ---------------------------------------------------------------- CSV genérico
@@ -207,7 +235,7 @@ export function parseDate(value: string): string | null {
   return null;
 }
 
-function parseGeneric(fields: string[], rows: Row[]): ParsedFile {
+function parseGeneric(fields: string[], rows: Row[]): Omit<ParsedFile, 'columns'> {
   const find = (names: string[]) => fields.find((f) => names.includes(f)) ?? fields.find((f) => names.some((n) => f.startsWith(n)));
   const dateCol = find(DATE_COLS);
   const descCol = find(DESC_COLS);
@@ -221,7 +249,7 @@ function parseGeneric(fields: string[], rows: Row[]): ParsedFile {
     );
   }
   const out: ImportCandidate[] = [];
-  let skipped = 0;
+  const skippedWhy: Record<string, number> = {};
   for (const r of rows) {
     const date = parseDate(r[dateCol] ?? '');
     let amount: number | null = amountCol ? parseAmount(r[amountCol]) : null;
@@ -230,12 +258,17 @@ function parseGeneric(fields: string[], rows: Row[]): ParsedFile {
       const outc = outCol ? parseAmount(r[outCol]) : null;
       amount = (inc ? Math.abs(inc) : 0) - (outc ? Math.abs(outc) : 0);
     }
-    if (!date || !amount) {
-      skipped++;
+    if (!date) {
+      tally(skippedWhy, 'fecha que no entiendo');
+      continue;
+    }
+    if (!amount) {
+      tally(skippedWhy, 'sin importe');
       continue;
     }
     const description = (descCol ? r[descCol] : '')?.trim() || 'Movimiento';
     out.push({ date, amount, description });
   }
-  return { format: 'generico', formatLabel: 'CSV de banco', rows: out, skipped };
+  const skipped = Object.values(skippedWhy).reduce((a, b) => a + b, 0);
+  return { format: 'generico', formatLabel: 'CSV de banco', rows: out, skipped, skippedWhy };
 }

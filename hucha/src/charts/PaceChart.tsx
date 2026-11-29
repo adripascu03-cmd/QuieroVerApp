@@ -84,7 +84,7 @@ export function PaceChart({
               </>
             )}
             {through > 1 && (
-              <path d={path(current) ?? ''} fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+              <path d={path(current) ?? ''} pathLength={1} className="draw" fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
             )}
             {through >= 1 && (
               <>

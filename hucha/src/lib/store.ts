@@ -288,18 +288,70 @@ export interface ImportResult {
  * Importa movimientos de un extracto. No duplica: reconoce los que ya se importaron (misma huella)
  * y los pagos que ya entraron por Apple Pay o a mano el mismo día (±1) con el mismo importe.
  */
-export async function importTxs(candidates: ImportCandidate[]): Promise<ImportResult> {
+/** La categoría que le toca a un movimiento del extracto y si queda fijada por su tipo. */
+async function makeClassifier() {
   const { kinds, auto, fits } = await getAuto();
-  const now = Date.now();
-  const result: ImportResult = { added: 0, duplicates: 0, updated: 0, merged: 0 };
-
-  /** La categoría que le toca a un movimiento del extracto y si queda fijada por su tipo. */
   const classify = (c: ImportCandidate, merchant: string) => {
     const card = Boolean(c.card);
     if (c.categoryId && kinds.has(c.categoryId)) return { categoryId: c.categoryId, fixed: true, card };
     const fallback = fits(c.fallbackCategoryId, c.amount, card) ? c.fallbackCategoryId! : null;
     return { categoryId: auto(merchant, c.amount, card) ?? auto(c.description, c.amount, card) ?? fallback, fixed: false, card };
   };
+  return { kinds, classify };
+}
+
+export interface DryRunLine {
+  /** Mes ('YYYY-MM') o tipo de movimiento del banco. */
+  key: string;
+  count: number;
+  /** Lo que entra y lo que sale según el archivo, en céntimos. */
+  inflow: number;
+  outflow: number;
+  /** Cómo lo contará la app. */
+  income: number;
+  expense: number;
+  /** Movimientos que no cuentan (inversión, traspasos). */
+  neutral: number;
+}
+
+/**
+ * Ensayo de importación: no guarda nada. Dice, por mes y por tipo de movimiento del banco,
+ * cuánto dinero trae el archivo y cuánto de eso contará como ingreso, como gasto o no contará.
+ */
+export async function dryRun(candidates: ImportCandidate[]): Promise<{ byMonth: DryRunLine[]; byType: DryRunLine[] }> {
+  const { kinds, classify } = await makeClassifier();
+  const months = new Map<string, DryRunLine>();
+  const types = new Map<string, DryRunLine>();
+  const line = (map: Map<string, DryRunLine>, key: string) => {
+    let l = map.get(key);
+    if (!l) {
+      l = { key, count: 0, inflow: 0, outflow: 0, income: 0, expense: 0, neutral: 0 };
+      map.set(key, l);
+    }
+    return l;
+  };
+  for (const c of candidates) {
+    const { categoryId } = classify(c, c.merchant ?? cleanMerchant(c.description));
+    const kind: Kind = (categoryId && kinds.get(categoryId)) || (c.amount < 0 ? 'expense' : 'income');
+    for (const l of [line(months, c.date.slice(0, 7)), line(types, c.type || '(sin tipo)')]) {
+      l.count++;
+      if (c.amount > 0) l.inflow += c.amount;
+      else l.outflow += -c.amount;
+      if (kind === 'income') l.income += c.amount;
+      else if (kind === 'expense') l.expense += -c.amount;
+      else l.neutral++;
+    }
+  }
+  return {
+    byMonth: [...months.values()].sort((a, b) => (a.key < b.key ? 1 : -1)),
+    byType: [...types.values()].sort((a, b) => b.inflow + b.outflow - (a.inflow + a.outflow)),
+  };
+}
+
+export async function importTxs(candidates: ImportCandidate[]): Promise<ImportResult> {
+  const { classify } = await makeClassifier();
+  const now = Date.now();
+  const result: ImportResult = { added: 0, duplicates: 0, updated: 0, merged: 0 };
 
   await db.transaction('rw', db.txs, async () => {
     const existing = (await db.txs.toArray()).filter((t) => !t.deleted);

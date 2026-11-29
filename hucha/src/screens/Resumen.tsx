@@ -1,10 +1,11 @@
 import { ArrowDownRight, ArrowUpRight, ChevronDown, Equal } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { CalendarHeat, Meter, RankedBars, SegmentedBar } from '../charts/Bars.tsx';
+import { CalendarHeat, Meter, RankedBars } from '../charts/Bars.tsx';
+import { Bubbles, type BubbleItem } from '../charts/Bubbles.tsx';
 import { ChartCard } from '../charts/ChartCard.tsx';
 import { ColumnChart, type ColumnSeries } from '../charts/ColumnChart.tsx';
 import { PaceChart } from '../charts/PaceChart.tsx';
-import { Button, CatChip, EmptyState, MonthSwitcher } from '../components/ui.tsx';
+import { Button, CatChip, Counter, EmptyState, MonthSwitcher } from '../components/ui.tsx';
 import { useApp } from '../lib/app.tsx';
 import { useData } from '../lib/data.tsx';
 import { addMonths, dayOfMonth, daysInMonth, monthOf, today } from '../lib/dates.ts';
@@ -70,6 +71,8 @@ export function Resumen() {
     <div className="flex flex-col gap-5">
       <Header month={month} setMonth={setMonth} />
 
+      {/* al cambiar de mes, todo el panel vuelve a entrar: las cifras cuentan y los gráficos se dibujan */}
+      <div key={month} className="screen-enter flex flex-col gap-5">
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <Ticket summary={summary} pace={pace} month={month} isCurrent={monthOf(now) === month} now={now} onAudit={() => showTxs({ kind: 'expense' })} />
@@ -183,6 +186,7 @@ export function Resumen() {
           />
         </ChartCard>
       )}
+      </div>
     </div>
   );
 }
@@ -235,7 +239,9 @@ function Ticket({
       </div>
 
       <div className="flex flex-col gap-3">
-        <p className="text-[52px] leading-none font-semibold tracking-[-0.03em]">{money(summary.expense)}</p>
+        <p className="text-[52px] leading-none font-semibold tracking-[-0.03em]" aria-label={money(summary.expense)}>
+          <Counter value={summary.expense} format={money} />
+        </p>
         {d !== null && (
           <p className={`inline-flex items-center gap-1.5 self-start rounded-full py-1 pr-3 pl-2 text-[13px] font-medium ${deltaTone}`}>
             <Delta size={15} aria-hidden="true" />
@@ -285,6 +291,17 @@ function Breakdown({ summary, className }: { summary: MonthSummary; className?: 
   const { showTxs } = useApp();
   const [open, setOpen] = useState<string | null>(null);
   const groups = summary.groups.filter((g) => g.amount > 0);
+  const bubbles: BubbleItem[] = groups.map((g) => {
+    const children: BubbleItem[] = g.children
+      .filter((c) => c.amount > 0)
+      .map((c) => ({ id: c.id, name: c.name, icon: c.icon, color: g.color, amount: c.amount, share: c.amount / g.amount }));
+    const general = g.amount - children.reduce((a, c) => a + c.amount, 0);
+    // lo que está en el grupo sin subcategoría también ocupa su sitio
+    if (children.length > 0 && general > 0) {
+      children.push({ id: `${g.id}:general`, name: 'Sin subcategoría', icon: g.icon, color: g.color, amount: general, share: general / g.amount });
+    }
+    return { id: g.id, name: g.name, icon: g.icon, color: g.color, amount: g.amount, share: g.share, children };
+  });
 
   return (
     <ChartCard
@@ -296,9 +313,7 @@ function Breakdown({ summary, className }: { summary: MonthSummary; className?: 
         rows: groups.map((g) => [g.name, g.count, money(g.amount), pct(g.share)]),
       }}
     >
-      {groups.length > 0 && (
-        <SegmentedBar parts={groups} active={open} onSelect={(id) => setOpen(open === id ? null : id)} />
-      )}
+      {groups.length > 0 && <Bubbles items={bubbles} focus={open} onFocus={setOpen} />}
       <ul className="-mx-2 flex flex-col">
         {groups.map((g) => (
           <GroupRow key={g.id} g={g} open={open === g.id} onToggle={() => setOpen(open === g.id ? null : g.id)} onShow={() => showTxs({ groupId: g.id })} />

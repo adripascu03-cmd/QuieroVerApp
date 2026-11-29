@@ -63,7 +63,7 @@ export function Meter({ value, limit, compact = false }: { value: number; limit:
         aria-valuetext={`${money0(value)} de ${money0(limit)}. ${text}`}
         className="h-2 w-full overflow-hidden rounded-full" style={{ background: track }}
       >
-        <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%`, background: fill }} />
+        <div className="grow-x h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%`, background: fill }} />
       </div>
       <p className={`flex items-center gap-1.5 text-[12.5px] ${ink}`}>
         <Icon size={13} aria-hidden="true" />
@@ -102,7 +102,7 @@ export function RankedBars({ items, onSelect }: { items: RankedItem[]; onSelect?
               <span className="tnum ml-auto shrink-0 text-[14px] font-semibold">{money(it.value)}</span>
             </span>
             <span className="block h-2 w-full rounded-full bg-well">
-              <span className="block h-full rounded-full bg-ink" style={{ width: `${Math.max(1.5, (it.value / max) * 100)}%` }} />
+              <span className="grow-x block h-full rounded-full bg-ink" style={{ width: `${Math.max(1.5, (it.value / max) * 100)}%` }} />
             </span>
           </button>
         </li>

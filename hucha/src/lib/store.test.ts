@@ -170,3 +170,19 @@ describe('la categoría que fija el tipo de movimiento no se mueve', () => {
     expect((await db.txs.get('y2'))?.categoryId).toBe('c-regalos');
   });
 });
+
+describe('ensayo de importación', () => {
+  it('dice cuánto trae el archivo y cómo se contará, sin guardar nada', async () => {
+    const { dryRun } = await import('./store.ts');
+    const report = await dryRun([
+      { date: '2026-11-03', amount: -4235, description: 'MERCADONA', card: true, type: 'CARD_TRANSACTION' },
+      { date: '2026-11-28', amount: 325000, description: "LET'S DEEL LTD · Payroll", merchant: "LET'S DEEL LTD", type: 'TRANSFER_INBOUND' },
+      { date: '2026-11-05', amount: -50000, description: 'Buy', merchant: 'Compra Amazon', categoryId: 'g-inversion', type: 'BUY' },
+      { date: '2026-10-28', amount: 325000, description: "LET'S DEEL LTD · Payroll", merchant: "LET'S DEEL LTD", type: 'TRANSFER_INBOUND' },
+    ]);
+    expect(report.byMonth[0]).toEqual({ key: '2026-11', count: 3, inflow: 325000, outflow: 54235, income: 325000, expense: 4235, neutral: 1 });
+    expect(report.byMonth[1].key).toBe('2026-10');
+    expect(report.byType.find((t) => t.key === 'TRANSFER_INBOUND')).toMatchObject({ count: 2, income: 650000, expense: 0 });
+    expect(await db.txs.count()).toBe(0);
+  });
+});

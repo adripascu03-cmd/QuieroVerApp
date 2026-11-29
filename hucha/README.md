@@ -6,7 +6,7 @@ Vive en esta carpeta, aparte de la app de iOS «Quiero ver» que hay en la raíz
 
 ## Qué hace
 
-- **Resumen del mes**: cuánto llevas gastado, cómo vas frente al mes anterior a estas mismas alturas, previsión de cierre, reparto por grupos, calendario de gasto diario, evolución de seis meses y comercios donde más gastas.
+- **Resumen del mes**: cuánto llevas gastado, cómo vas frente al mes anterior a estas mismas alturas, previsión de cierre, reparto por grupos en burbujas que flotan (se arrastran y se abren en subcategorías), calendario de gasto diario, evolución de seis meses y comercios donde más gastas.
 - **Categorías a tu medida**: grupos (Comida, Vehículo y transporte, Ropa y compras…) con subcategorías, color, icono y presupuesto mensual. Puedes crear, cambiar y borrar los que quieras.
 - **Clasificación automática**: reconoce unos 720 comercios habituales en España. Cuando corriges uno, puedes marcar «usar siempre» y lo recuerda para los siguientes y para los que ya había.
 - **Trade Republic**: importa la exportación oficial de transacciones (CSV). No duplica aunque importes el mismo periodo dos veces. Ver [docs/trade-republic.md](docs/trade-republic.md).
@@ -39,7 +39,7 @@ npm run dev:server   # el servidor, en http://localhost:8787 (en otra terminal)
 ## Comprobaciones
 
 ```
-npm test             # 83 pruebas: importes, clasificador, cálculos, importadores, almacenamiento
+npm test             # 86 pruebas: importes, clasificador, cálculos, importadores, almacenamiento
 npm run typecheck
 node worker/e2e.mjs  # servidor de punta a punta; necesita `npm run dev:server` sobre una base vacía
 ```

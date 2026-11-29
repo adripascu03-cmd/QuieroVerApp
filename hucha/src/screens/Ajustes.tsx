@@ -5,9 +5,9 @@ import { APP_VERSION, IS_PREVIEW, useApp } from '../lib/app.tsx';
 import { useData } from '../lib/data.tsx';
 import { db } from '../lib/db.ts';
 import { loadDemo } from '../lib/demo.ts';
-import { dayShort, money } from '../lib/format.ts';
+import { dayShort, money, money0, monthLabel } from '../lib/format.ts';
 import { parseStatement, type ParsedFile } from '../lib/importers.ts';
-import { clearDemo, ensureSeed, exportAll, importBackup, importTxs, type ImportResult } from '../lib/store.ts';
+import { clearDemo, dryRun, ensureSeed, exportAll, importBackup, importTxs, type DryRunLine, type ImportResult } from '../lib/store.ts';
 import { ApiError, authed, connect, disconnect, getSyncConfig, probeServer, syncNow, useSyncStatus } from '../lib/sync.ts';
 import { applyTheme, readTheme, type Theme } from '../lib/theme.ts';
 
@@ -30,11 +30,11 @@ export function Ajustes() {
       </button>
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
           <ImportCard />
           <DataCard />
         </div>
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
           <SyncCard />
           {!IS_PREVIEW && <ThemeCard />}
         </div>
@@ -109,7 +109,7 @@ function ImportCard() {
       {error && <p role="alert" className="rounded-ctl bg-crit-wash px-3 py-2.5 text-[13.5px] text-crit-ink">{error}</p>}
 
       {parsed && (
-        <div className="flex flex-col gap-3 rounded-ctl bg-well p-3.5">
+        <div className="flex min-w-0 flex-col gap-3 rounded-ctl bg-well p-3.5">
           <p className="text-[14px]">
             <strong>{fileName}</strong> · {parsed.formatLabel}
             <br />
@@ -126,6 +126,7 @@ function ImportCard() {
             ))}
             {parsed.rows.length > 4 && <li className="text-ink-2">…y {parsed.rows.length - 4} más</li>}
           </ul>
+          <FileReport parsed={parsed} />
           <div className="flex gap-2">
             <Button variant="primary" onClick={run}>Importar {parsed.rows.length}</Button>
             <Button onClick={() => { setParsed(null); if (input.current) input.current.value = ''; }}>Cancelar</Button>
@@ -142,6 +143,108 @@ function ImportCard() {
         </p>
       )}
     </Card>
+  );
+}
+
+/** Nombre legible de los tipos de movimiento de Trade Republic. El código original va al lado. */
+const TYPE_NAMES: Record<string, string> = {
+  CARD_TRANSACTION: 'Pago con tarjeta',
+  CARD_TRANSACTION_INTERNATIONAL: 'Pago con tarjeta en otra moneda',
+  TRANSFER_INBOUND: 'Transferencia recibida',
+  TRANSFER_INSTANT_INBOUND: 'Transferencia inmediata recibida',
+  TRANSFER_IN: 'Transferencia recibida',
+  CUSTOMER_INBOUND: 'Transferencia recibida',
+  TRANSFER_OUT: 'Transferencia enviada',
+  TRANSFER_OUTBOUND: 'Transferencia enviada',
+  TRANSFER_INSTANT_OUTBOUND: 'Transferencia inmediata enviada',
+  CUSTOMER_OUTBOUND_REQUEST: 'Retirada a otra cuenta',
+  TRANSFER_DIRECT_DEBIT_INBOUND: 'Recibo domiciliado',
+  CUSTOMER_INPAYMENT: 'Recarga con tarjeta',
+  BUY: 'Compra de valores',
+  SELL: 'Venta de valores',
+  INTEREST_PAYMENT: 'Intereses',
+  DIVIDEND: 'Dividendo',
+  BENEFITS_SAVEBACK: 'Saveback',
+};
+
+/**
+ * Informe del archivo antes de importarlo: qué trae y cómo lo va a contar la app.
+ * No muestra nombres ni conceptos, solo totales: se puede enseñar para pedir ayuda.
+ */
+function FileReport({ parsed }: { parsed: ParsedFile }) {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState<{ byMonth: DryRunLine[]; byType: DryRunLine[] } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void dryRun(parsed.rows).then((d) => alive && setData(d));
+    return () => { alive = false; };
+  }, [parsed]);
+  if (!data) return null;
+
+  const why = Object.entries(parsed.skippedWhy);
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <button
+        type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+        className="self-start text-left text-[13px] font-medium underline underline-offset-2"
+      >
+        {open ? 'Ocultar el detalle' : 'Ver qué trae el archivo y cómo se va a contar'}
+      </button>
+      {open && (
+        <div className="flex min-w-0 flex-col gap-4 rounded-ctl bg-surface p-3">
+          <ReportList title="Por meses" lines={data.byMonth.slice(0, 12)} label={(l) => monthLabel(l.key)} />
+          <ReportList
+            title="Por tipo de movimiento" lines={data.byType}
+            label={(l) => TYPE_NAMES[l.key] ?? l.key} code={(l) => (TYPE_NAMES[l.key] ? l.key : null)}
+          />
+          <p className="text-[12.5px] text-ink-2">
+            «Entra» y «sale» es lo que dice el archivo. «Cuenta» es lo que la app sumará en el Resumen.
+            Lo que no cuenta es inversión o dinero que mueves entre tus cuentas.
+          </p>
+          {why.length > 0 && (
+            <p className="text-[12.5px] text-ink-2">
+              Filas que se dejan fuera: {why.map(([reason, n]) => `${n} por ${reason}`).join(', ')}.
+            </p>
+          )}
+          <p className="font-mono text-[11px] break-words text-ink-2">Columnas: {parsed.columns.join(', ')}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReportList({
+  title, lines, label, code,
+}: {
+  title: string;
+  lines: DryRunLine[];
+  label: (l: DryRunLine) => string;
+  code?: (l: DryRunLine) => string | null;
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="label mb-1.5">{title}</p>
+      <ul className="flex flex-col divide-y divide-line text-[13px]">
+        {lines.map((l) => (
+          <li key={l.key} className="flex flex-col gap-0.5 py-2">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-semibold">{label(l)}</span>
+              {code?.(l) && <span className="font-mono text-[10.5px] text-ink-2">{code(l)}</span>}
+              <span className="ml-auto text-ink-2">{l.count} mov.</span>
+            </p>
+            <p className="tnum text-ink-2">
+              Entra <span className="text-ink">{money0(l.inflow)}</span> · sale <span className="text-ink">{money0(l.outflow)}</span>
+            </p>
+            <p className="tnum text-ink-2">
+              Cuenta: ingresos <span className="font-semibold text-ink">{money0(l.income)}</span> · gastos{' '}
+              <span className="font-semibold text-ink">{money0(l.expense)}</span>
+              {l.neutral > 0 && <> · {l.neutral} no {l.neutral === 1 ? 'cuenta' : 'cuentan'}</>}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

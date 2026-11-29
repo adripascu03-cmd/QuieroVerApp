@@ -101,3 +101,21 @@ describe('utilidades', () => {
     expect(categoryFromMcc('')).toBeNull();
   });
 });
+
+describe('archivo de Trade Republic con formato local', () => {
+  // por si alguna cuenta recibe el archivo con coma decimal o fechas día/mes/año
+  const f = parseStatement(`datetime;date;account_type;category;type;asset_class;name;symbol;shares;price;amount;fee;tax;currency;original_amount;original_currency;fx_rate;description;transaction_id;value_date;counterparty_name;counterparty_iban;payment_reference
+2026-11-05T00:00:00.000000Z;05/11/2026;DEFAULT;CASH;CARD_TRANSACTION;;;;;;-12,350000;;;EUR;;;;Bar La Plaza;u1;;;;
+2026-11-28T00:00:00.000000Z;28/11/2026;DEFAULT;CASH;TRANSFER_INBOUND;;;;;;3.250,00;;;EUR;;;;Incoming transfer from LET'S DEEL LTD (GB29NWBK60161331926819);u2;;LET'S DEEL LTD;GB29NWBK60161331926819;Payroll
+2026-11-29T00:00:00.000000Z;;DEFAULT;CASH;CARD_TRANSACTION;;;;;;;;;EUR;;;;Sin importe;u3;;;;
+`);
+  it('entiende la coma decimal y la fecha española', () => {
+    expect(f.format).toBe('traderepublic');
+    expect(f.rows.map((r) => [r.date, r.amount])).toEqual([['2026-11-05', -1235], ['2026-11-28', 325000]]);
+    expect(f.rows[1].merchant).toBe("LET'S DEEL LTD");
+  });
+  it('dice por qué deja fuera cada fila y qué columnas ha visto', () => {
+    expect(f.skippedWhy).toEqual({ 'sin importe': 1 });
+    expect(f.columns).toContain('counterparty_name');
+  });
+});

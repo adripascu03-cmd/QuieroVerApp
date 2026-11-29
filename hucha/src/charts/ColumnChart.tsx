@@ -98,7 +98,7 @@ export function ColumnChart({
               }
               return (
                 <g key={i} opacity={dim ? 0.45 : 1} style={{ transition: 'opacity .12s' }}>
-                  {marks}
+                  <g className="grow-y" style={{ animationDelay: `${i * 45}ms` }}>{marks}</g>
                   <text
                     x={x0 + bw / 2} y={height - 6} textAnchor="middle" fontSize="11"
                     fill={selected === i ? 'var(--ink)' : 'var(--ink-2)'} fontWeight={selected === i ? 600 : 400}

@@ -75,7 +75,7 @@ export function ForecastChart({ history, projection, goal }: { history: Point[];
               </g>
             )}
             {proj.length > 1 && <path d={path(proj) ?? ''} fill="none" stroke="var(--ink)" strokeWidth="2" strokeDasharray="1 5" strokeLinecap="round" />}
-            {hist.length > 1 && <path d={path(hist) ?? ''} fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
+            {hist.length > 1 && <path d={path(hist) ?? ''} pathLength={1} className="draw" fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
             {goalReached >= 0 && goal !== null && (
               <circle cx={x(goalReached)} cy={y(all[goalReached].total)} r="4" fill="var(--surface)" stroke="var(--ink)" strokeWidth="2" />
             )}

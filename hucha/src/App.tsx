@@ -58,7 +58,7 @@ export function App({ persistent }: { persistent: boolean }) {
     <AppContext.Provider value={ctx}>
       <div className="min-h-full lg:pl-[236px]">
         {/* barra lateral: pantallas grandes */}
-        <aside className="fixed inset-y-0 left-0 z-20 hidden w-[236px] flex-col gap-1 border-r border-line bg-surface px-3 pt-6 pb-4 lg:flex">
+        <aside className="glass fixed inset-y-0 left-0 z-20 hidden w-[236px] flex-col gap-1 border-r border-line px-3 pt-6 pb-4 lg:flex">
           <div className="flex items-center gap-2.5 px-3 pb-6">
             <Logo />
             <span className="font-display text-[22px] font-semibold tracking-[-0.02em]">Hucha</span>
@@ -112,17 +112,19 @@ export function App({ persistent }: { persistent: boolean }) {
               Este navegador no deja guardar datos (¿ventana privada?). Lo que apuntes se perderá al cerrar.
             </p>
           )}
-          {route === 'resumen' && <Resumen />}
-          {route === 'movimientos' && <Movimientos />}
-          {route === 'ahorro' && <Ahorro />}
-          {route === 'categorias' && <Categorias />}
-          {route === 'ajustes' && <Ajustes />}
+          <div key={route} className="screen-enter">
+            {route === 'resumen' && <Resumen />}
+            {route === 'movimientos' && <Movimientos />}
+            {route === 'ahorro' && <Ahorro />}
+            {route === 'categorias' && <Categorias />}
+            {route === 'ajustes' && <Ajustes />}
+          </div>
         </main>
 
         {/* barra inferior: móvil */}
         <nav
           aria-label="Secciones"
-          className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface lg:hidden"
+          className="glass fixed inset-x-0 bottom-0 z-20 border-t border-line lg:hidden"
           style={{
             paddingBottom: 'env(safe-area-inset-bottom, 0px)',
             paddingLeft: 'max(8px, env(safe-area-inset-left, 0px))',

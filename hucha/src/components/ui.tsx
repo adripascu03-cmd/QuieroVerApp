@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { addMonths, currentMonth } from '../lib/dates.ts';
 import { monthLabel } from '../lib/format.ts';
 import { iconFor, onSeriesVar, seriesVar } from '../lib/icons.ts';
@@ -36,6 +36,33 @@ export function IconButton({
       {children}
     </button>
   );
+}
+
+/** Una cifra que sube (o baja) hasta su valor en vez de aparecer de golpe. */
+export function Counter({ value, format }: { value: number; format: (v: number) => string }) {
+  const [shown, setShown] = useState(0);
+  const last = useRef(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      last.current = value;
+      setShown(value);
+      return;
+    }
+    const from = last.current;
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const p = Math.min(1, (now - start) / 650);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const current = Math.round(from + (value - from) * eased);
+      last.current = current;
+      setShown(current);
+      if (p < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <span aria-hidden="true">{format(shown)}</span>;
 }
 
 /** Icono de categoría sobre su color. */
