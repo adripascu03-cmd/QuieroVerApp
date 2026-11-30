@@ -199,7 +199,7 @@ function FileReport({ parsed }: { parsed: ParsedFile }) {
             label={(l) => TYPE_NAMES[l.key] ?? l.key} code={(l) => (TYPE_NAMES[l.key] ? l.key : null)}
           />
           <p className="text-[12.5px] text-ink-2">
-            «Entra» y «sale» es lo que dice el archivo. «Cuenta» es lo que la app sumará en el Resumen.
+            «Entra» y «sale» es lo que dice el archivo. «Cuenta» es lo que la app sumará en el balance del mes.
             Lo que no cuenta es inversión o dinero que mueves entre tus cuentas.
           </p>
           {why.length > 0 && (

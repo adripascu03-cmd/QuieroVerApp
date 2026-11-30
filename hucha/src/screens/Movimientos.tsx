@@ -37,6 +37,7 @@ export function Movimientos() {
     }
     if (filter.day) base = base.filter((t) => t.date === filter.day);
     if (filter.kind) base = base.filter((t) => kindOf(idx, t) === filter.kind);
+    if (filter.categoryId) base = base.filter((t) => t.categoryId === filter.categoryId);
     return base.slice(0, 400);
   }, [txs, inMonth, idx, query, searching, filter]);
 
@@ -59,8 +60,8 @@ export function Movimientos() {
     return idx.groups.filter((g) => seen.has(g.id));
   }, [inMonth, idx]);
   const uncategorizedCount = inMonth.filter((t) => !t.categoryId || !idx.byId.has(t.categoryId)).length;
-  const hasFilter = Boolean(filter.groupId || filter.day || filter.uncategorized || filter.kind);
-  // cómo se reparte el mes: es la cuenta exacta que usa el Resumen
+  const hasFilter = Boolean(filter.groupId || filter.day || filter.uncategorized || filter.kind || filter.categoryId);
+  // cómo se reparte el mes: es la cuenta exacta que usa el balance de Inicio
   const tally = useMemo(() => {
     const t = { expense: 0, income: 0, neutral: 0 };
     for (const x of inMonth) {
@@ -103,6 +104,11 @@ export function Movimientos() {
           {(tally.neutral > 0 || filter.kind === 'neutral') && (
             <Chip on={filter.kind === 'neutral'} onClick={() => setFilter({ query, kind: filter.kind === 'neutral' ? undefined : 'neutral' })}>
               No cuentan · {tally.neutral}
+            </Chip>
+          )}
+          {filter.categoryId && (
+            <Chip on onClick={() => setFilter({ ...filter, categoryId: undefined })}>
+              {idx.byId.get(filter.categoryId)?.name ?? 'Categoría'} <X size={14} aria-label="Quitar filtro" />
             </Chip>
           )}
           {filter.day && (

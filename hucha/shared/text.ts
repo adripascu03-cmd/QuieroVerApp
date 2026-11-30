@@ -76,6 +76,8 @@ export function cleanMerchant(raw: string): string {
       .toLowerCase()
       .replace(/(^|[\s\-/.'(&])([a-záéíóúñ])/g, (_m, pre: string, ch: string) => pre + ch.toUpperCase())
       .replace(/\b(De|Del|La|Las|El|Los|Y|En|Al)\b/g, (w) => w.toLowerCase())
+      // «Apple.Com/Bill» → «Apple.com/bill»: lo que va tras el punto de un dominio no es un nombre
+      .replace(/\.(Com|Es|It|Net|Org|De|Fr|Eu|Io)\b(\/\S*)?/g, (m) => m.toLowerCase())
       .replace(/^./, (c) => c.toUpperCase());
   }
   return s.slice(0, 80);

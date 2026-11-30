@@ -4,7 +4,7 @@ import { parseAmount } from '../../shared/text.ts';
 import { Meter } from '../charts/Bars.tsx';
 import { ChartCard } from '../charts/ChartCard.tsx';
 import { ForecastChart } from '../charts/ForecastChart.tsx';
-import { Button, Card, CatChip, Counter, EmptyState, Field, Sheet, inputClass } from '../components/ui.tsx';
+import { AnalysisTabs, Button, Card, CatChip, Counter, EmptyState, Field, Sheet, inputClass } from '../components/ui.tsx';
 import { useApp } from '../lib/app.tsx';
 import { useData, useSetting } from '../lib/data.tsx';
 import { addMonths, currentMonth, today } from '../lib/dates.ts';
@@ -61,7 +61,10 @@ export function Ahorro() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em]">Ahorro</h1>
+      <div className="flex flex-col gap-3">
+        <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em]">Ahorro</h1>
+        <AnalysisTabs current="ahorro" />
+      </div>
 
       <div className="grid gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-5">

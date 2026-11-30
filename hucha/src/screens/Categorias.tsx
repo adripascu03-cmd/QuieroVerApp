@@ -256,7 +256,7 @@ function CategorySheet({ draft, onClose }: { draft: Draft; onClose: () => void }
         </div>
 
         {draft.kind === 'expense' && (
-          <Field label="Presupuesto al mes (€)" hint="Opcional. Verás cuánto llevas frente a este tope en Resumen y en Ahorro.">
+          <Field label="Presupuesto al mes (€)" hint="Opcional. Verás cuánto llevas frente a este tope en el mapa, en Análisis y en Ahorro.">
             {(id) => <input id={id} inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="Sin tope" className={inputClass} />}
           </Field>
         )}

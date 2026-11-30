@@ -17,12 +17,12 @@ export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, n
   return [ref, width];
 }
 
-const ROUTES = ['resumen', 'movimientos', 'ahorro', 'categorias', 'ajustes'] as const;
+const ROUTES = ['inicio', 'movimientos', 'analisis', 'ahorro', 'categorias', 'ajustes'] as const;
 export type Route = (typeof ROUTES)[number];
 
 function readRoute(): Route {
   const h = window.location.hash.replace('#', '');
-  return (ROUTES as readonly string[]).includes(h) ? (h as Route) : 'resumen';
+  return (ROUTES as readonly string[]).includes(h) ? (h as Route) : 'inicio';
 }
 
 export function useRoute(): [Route, (r: Route) => void] {

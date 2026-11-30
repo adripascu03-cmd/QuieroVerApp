@@ -1,4 +1,4 @@
-import { LayoutDashboard, List, PiggyBank, Plus, Settings, Tags, type LucideIcon } from 'lucide-react';
+import { ChartColumn, List, PiggyBank, Plus, Settings, Tags, Waypoints, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Tx } from '../shared/types.ts';
 import { TxSheet } from './components/TxSheet.tsx';
@@ -12,15 +12,20 @@ import { Ahorro } from './screens/Ahorro.tsx';
 import { Ajustes } from './screens/Ajustes.tsx';
 import { Categorias } from './screens/Categorias.tsx';
 import { Movimientos } from './screens/Movimientos.tsx';
-import { Resumen } from './screens/Resumen.tsx';
+import { Analisis } from './screens/Analisis.tsx';
+import { Inicio } from './screens/Inicio.tsx';
 
 const NAV: { route: Route; label: string; icon: LucideIcon; mobile: boolean }[] = [
-  { route: 'resumen', label: 'Resumen', icon: LayoutDashboard, mobile: true },
+  { route: 'inicio', label: 'Inicio', icon: Waypoints, mobile: true },
   { route: 'movimientos', label: 'Movimientos', icon: List, mobile: true },
-  { route: 'ahorro', label: 'Ahorro', icon: PiggyBank, mobile: true },
+  { route: 'analisis', label: 'Análisis', icon: ChartColumn, mobile: true },
+  { route: 'ahorro', label: 'Ahorro', icon: PiggyBank, mobile: false },
   { route: 'categorias', label: 'Categorías', icon: Tags, mobile: false },
   { route: 'ajustes', label: 'Ajustes', icon: Settings, mobile: true },
 ];
+
+/** En el móvil hay cuatro pestañas: Ahorro vive dentro de Análisis y Categorías dentro de Ajustes. */
+const MOBILE_HOME: Partial<Record<Route, Route>> = { ahorro: 'analisis', categorias: 'ajustes' };
 
 export function App({ persistent }: { persistent: boolean }) {
   const [route, go] = useRoute();
@@ -113,7 +118,8 @@ export function App({ persistent }: { persistent: boolean }) {
             </p>
           )}
           <div key={route} className="screen-enter">
-            {route === 'resumen' && <Resumen />}
+            {route === 'inicio' && <Inicio />}
+            {route === 'analisis' && <Analisis />}
             {route === 'movimientos' && <Movimientos />}
             {route === 'ahorro' && <Ahorro />}
             {route === 'categorias' && <Categorias />}
@@ -144,12 +150,12 @@ export function App({ persistent }: { persistent: boolean }) {
                 )}
                 <button
                   type="button" onClick={() => go(n.route)}
-                  aria-current={route === n.route || (n.route === 'ajustes' && route === 'categorias') ? 'page' : undefined}
+                  aria-current={(MOBILE_HOME[route] ?? route) === n.route ? 'page' : undefined}
                   className={`flex h-full flex-col items-center justify-center gap-1 text-[10.5px] font-medium ${
-                    route === n.route || (n.route === 'ajustes' && route === 'categorias') ? 'text-ink' : 'text-ink-3'
+                    (MOBILE_HOME[route] ?? route) === n.route ? 'text-ink' : 'text-ink-3'
                   }`}
                 >
-                  <n.icon size={21} strokeWidth={route === n.route ? 2.4 : 2} aria-hidden="true" />
+                  <n.icon size={21} strokeWidth={(MOBILE_HOME[route] ?? route) === n.route ? 2.4 : 2} aria-hidden="true" />
                   {n.label}
                 </button>
               </div>

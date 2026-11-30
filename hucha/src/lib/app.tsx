@@ -9,6 +9,8 @@ export interface TxFilter {
   uncategorized?: boolean;
   /** Solo lo que cuenta como gasto, como ingreso, o lo que no cuenta. */
   kind?: Kind;
+  /** Solo los movimientos que llevan exactamente esta categoría. */
+  categoryId?: string;
 }
 
 export interface ToastMsg {

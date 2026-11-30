@@ -6,7 +6,10 @@ Vive en esta carpeta, aparte de la app de iOS «Quiero ver» que hay en la raíz
 
 ## Qué hace
 
-- **Resumen del mes**: cuánto llevas gastado, cómo vas frente al mes anterior a estas mismas alturas, previsión de cierre, reparto por grupos en burbujas que flotan (se arrastran y se abren en subcategorías), calendario de gasto diario, evolución de seis meses y comercios donde más gastas.
+- **Inicio**: el balance del mes en una sola cifra y, debajo, el **mapa del dinero**: un mapa 3D de nodos con los ingresos arriba, tú en el centro y los gastos abajo, unidos por conductos por los que corre el dinero. Se gira arrastrando y cada nodo se abre al tocarlo: grupo → subcategoría → comercio.
+- **Para ti**: avisos sacados de tus movimientos (cuánto puedes gastar al día, cómo vas frente al mes pasado, tu costumbre del mes, el pago que se sale de lo normal, lo que suman las suscripciones al año).
+- **Clasificar en un momento**: lo que queda sin categoría se resuelve de uno en uno; la app propone según el tipo de movimiento (una transferencia grande a una persona suele ser el alquiler) y recuerda la respuesta.
+- **Análisis**: el detalle del mes para quien quiera bajar a los gráficos: ritmo de gasto frente al mes anterior, previsión de cierre, reparto por grupos, calendario de gasto diario, evolución de seis meses y comercios donde más gastas.
 - **Categorías a tu medida**: grupos (Comida, Vehículo y transporte, Ropa y compras…) con subcategorías, color, icono y presupuesto mensual. Puedes crear, cambiar y borrar los que quieras.
 - **Clasificación automática**: reconoce unos 850 comercios habituales en España e Italia. Cuando corriges uno, puedes marcar «usar siempre» y lo recuerda para los siguientes y para los que ya había.
 - **Trade Republic**: importa la exportación oficial de transacciones (CSV). No duplica aunque importes el mismo periodo dos veces. Ver [docs/trade-republic.md](docs/trade-republic.md).
@@ -18,7 +21,7 @@ Vive en esta carpeta, aparte de la app de iOS «Quiero ver» que hay en la raíz
 
 | Pieza | Dónde | Qué es |
 |---|---|---|
-| App | `src/` | React + TypeScript + Tailwind. Guarda todo en el propio dispositivo (IndexedDB) y funciona sin conexión. |
+| App | `src/` | React + TypeScript + Tailwind. Guarda todo en el propio dispositivo (IndexedDB) y funciona sin conexión. El mapa 3D (`src/three/`) usa three.js y se descarga aparte; si el navegador no puede pintar 3D, se muestra una versión plana. |
 | Servidor | `worker/` | Un Cloudflare Worker con base de datos D1. Sincroniza dispositivos, recibe los pagos de Apple Pay y da el resumen al widget. |
 | Común | `shared/` | Modelo de datos, diccionario de comercios y clasificador. Lo usan la app y el servidor. |
 
@@ -39,7 +42,7 @@ npm run dev:server   # el servidor, en http://localhost:8787 (en otra terminal)
 ## Comprobaciones
 
 ```
-npm test             # 108 pruebas: importes, clasificador, cálculos, importadores, almacenamiento
+npm test             # 122 pruebas: importes, clasificador, cálculos, mapa, avisos, importadores, almacenamiento
 npm run typecheck
 node worker/e2e.mjs  # servidor de punta a punta; necesita `npm run dev:server` sobre una base vacía
 ```

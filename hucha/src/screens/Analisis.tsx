@@ -5,7 +5,7 @@ import { Bubbles, type BubbleItem } from '../charts/Bubbles.tsx';
 import { ChartCard } from '../charts/ChartCard.tsx';
 import { ColumnChart, type ColumnSeries } from '../charts/ColumnChart.tsx';
 import { PaceChart } from '../charts/PaceChart.tsx';
-import { Button, CatChip, Counter, EmptyState, MonthSwitcher } from '../components/ui.tsx';
+import { AnalysisTabs, Button, CatChip, Counter, EmptyState, MonthSwitcher } from '../components/ui.tsx';
 import { useApp } from '../lib/app.tsx';
 import { useData } from '../lib/data.tsx';
 import { addMonths, dayOfMonth, daysInMonth, monthOf, today } from '../lib/dates.ts';
@@ -14,7 +14,7 @@ import { money, money0, moneySigned, monthLabel, monthName, monthShort, pct } fr
 import { seriesVar } from '../lib/icons.ts';
 import { monthlySeries, spendingPace, summarizeMonth, topMerchants, type GroupSlice, type Pace, type MonthSummary } from '../lib/stats.ts';
 
-export function Resumen() {
+export function Analisis() {
   const { txs, idx, ready } = useData();
   const { month, setMonth, showTxs, openTx, go } = useApp();
   const now = today();
@@ -193,11 +193,14 @@ export function Resumen() {
 
 function Header({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em]">Resumen</h1>
-      <div className="-mx-2">
-        <MonthSwitcher month={month} onChange={setMonth} />
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em]">Análisis</h1>
+        <div className="-mx-2">
+          <MonthSwitcher month={month} onChange={setMonth} />
+        </div>
       </div>
+      <AnalysisTabs current="analisis" />
     </div>
   );
 }

@@ -125,3 +125,10 @@ describe('nombres tal como los escribe el banco', () => {
     expect(cleanMerchant(raw)).toBe(clean);
   });
 });
+
+describe('dominios en el nombre', () => {
+  it('no pone mayúscula tras el punto', () => {
+    expect(cleanMerchant('APPLE.COM/BILL')).toBe('Apple.com/bill');
+    expect(cleanMerchant('BOOKING.COM HOTEL')).toBe('Booking.com Hotel');
+  });
+});

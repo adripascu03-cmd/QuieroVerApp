@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useApp } from '../lib/app.tsx';
 import { addMonths, currentMonth } from '../lib/dates.ts';
 import { monthLabel } from '../lib/format.ts';
 import { iconFor, onSeriesVar, seriesVar } from '../lib/icons.ts';
@@ -139,6 +141,19 @@ export function Segmented<T extends string>({
   );
 }
 
+/** En el móvil, Análisis y Ahorro comparten sitio en la barra: estas pestañas pasan de uno a otro. */
+export function AnalysisTabs({ current }: { current: 'analisis' | 'ahorro' }) {
+  const { go } = useApp();
+  return (
+    <div className="self-start">
+      <Segmented
+        label="Sección" value={current} onChange={(v) => go(v)}
+        options={[{ value: 'analisis', label: 'El mes' }, { value: 'ahorro', label: 'Ahorro' }]}
+      />
+    </div>
+  );
+}
+
 export function Field({
   label, hint, children,
 }: {
@@ -185,8 +200,10 @@ export function Sheet({
     };
   }, [onClose]);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
+  // Se pinta directamente en <body>: una pantalla que está entrando con animación convierte
+  // «fixed» en relativo a ella, y la hoja saldría descolocada.
+  return createPortal(
+    <div className="fixed inset-0 z-[5000] flex items-end justify-center md:items-center md:p-6">
       <div className="fade-enter absolute inset-0 bg-[rgba(10,12,15,0.5)]" onClick={onClose} aria-hidden="true" />
       <div
         ref={ref}
@@ -210,7 +227,8 @@ export function Sheet({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2">{children}</div>
         {footer && <div className="flex gap-2 border-t border-line px-5 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
