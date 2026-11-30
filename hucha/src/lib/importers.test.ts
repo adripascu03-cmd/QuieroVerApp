@@ -119,3 +119,22 @@ describe('archivo de Trade Republic con formato local', () => {
     expect(f.columns).toContain('counterparty_name');
   });
 });
+
+describe('dinero que entra por la tarjeta', () => {
+  // Así llega una nómina pagada por Deel: un «pago con tarjeta» en positivo, de una entidad financiera (6012).
+  const head = '"datetime","date","account_type","category","type","asset_class","name","symbol","shares","price","amount","fee","tax","currency","original_amount","original_currency","fx_rate","description","transaction_id","counterparty_name","counterparty_iban","payment_reference","mcc_code"';
+  const row = (id: string, name: string, amount: string, mcc: string) =>
+    `"2026-11-05T07:24:43.059841Z","2026-11-05","DEFAULT","CASH","CARD_TRANSACTION","","${name}","","","","${amount}","","","EUR","","","","${name}","${id}","","","","${mcc}"`;
+  const f = parseStatement([head, row('p1', 'Ltd, Lets Deel', '1500.000000', '6012'), row('p2', 'ZARA', '29.950000', '5651'), row('p3', 'Revolut**1234*', '-140.000000', '6012')].join('\n'));
+
+  it('un abono de una entidad financiera es un cobro, no una devolución', () => {
+    expect(f.rows[0]).toMatchObject({ amount: 150000, card: false });
+    expect(f.rows[0].fallbackCategoryId).toBeUndefined();
+  });
+  it('un abono de una tienda sí es una devolución', () => {
+    expect(f.rows[1]).toMatchObject({ amount: 2995, card: true, fallbackCategoryId: 'c-ropa' });
+  });
+  it('pagar con tarjeta a una entidad financiera es mover dinero', () => {
+    expect(f.rows[2]).toMatchObject({ amount: -14000, card: true, fallbackCategoryId: 'g-traspasos' });
+  });
+});

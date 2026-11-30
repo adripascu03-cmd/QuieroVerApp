@@ -97,3 +97,31 @@ describe('cleanMerchant', () => {
     expect(cleanMerchant('Zara Home')).toBe('Zara Home');
   });
 });
+
+describe('nombres tal como los escribe el banco', () => {
+  const cat = makeCategorizer([], ids);
+  it.each([
+    ['Ltd, Lets Deel', 'c-nomina'],
+    ['Revolut**1234*', 'g-traspasos'],
+    ['DISTRIBUTORE GALOIL', 'c-gasolina'],
+    ['VERY-RICARICA AUTOMATICA', 'c-telefonia'],
+    ['vivaticket.com', 'c-salidas'],
+    ['Bacaro Da Mario', 'c-restaurantes'],
+    ['WWW.AMAZON* AB1C23DE4', 'c-compras'],
+    ['Prime Video canales', 'c-streaming'],
+    ['MOVISTAR PLUS', 'c-streaming'],
+    ['ROCKY GYM', 'c-deporte'],
+  ])('%s → %s', (text, expected) => {
+    expect(cat(text)).toBe(expected);
+  });
+  it.each([
+    ['Spotify A12B3C45DE', 'Spotify'],
+    ['WWW.AMAZON', 'Amazon'],
+    ['Revolut**1234*', 'Revolut'],
+    ['SEPHORA  MILANO - VI..', 'Sephora Milano - Vi'],
+    ['G&G SRL', 'G&G Srl'],
+    ['ABC 123', 'Abc 123'],
+  ])('nombre limpio: %s → %s', (raw, clean) => {
+    expect(cleanMerchant(raw)).toBe(clean);
+  });
+});

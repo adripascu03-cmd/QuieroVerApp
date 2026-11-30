@@ -61,14 +61,20 @@ export function cleanMerchant(raw: string): string {
   let s = raw.replace(/\s+/g, ' ').trim();
   // prefijos de pasarelas de pago
   s = s.replace(/^(sumup|sq|zettle|izettle|paypal|pp|lsp|mollie|stripe|adyen)\s*[*·:]\s*/i, '');
-  // números de referencia largos
-  s = s.replace(/\b\d{5,}\b/g, '').replace(/\s+/g, ' ').trim();
+  // «WWW.AMAZON» → «AMAZON»; «Revolut**1234*» → «Revolut»
+  s = s.replace(/^www\./i, '').replace(/\*+\d*\*?$/, '');
+  // códigos de operación: números largos o mezclas de letras y cifras («A12B3C45DE»)
+  s = s
+    .split(' ')
+    .filter((w, i) => i === 0 || !(w.length >= 7 && /\d.*\d/.test(w) && /[A-Za-z]/.test(w) && /^[A-Za-z0-9*]+$/.test(w)))
+    .join(' ');
+  s = s.replace(/\b\d{5,}\b/g, '').replace(/[\s.\-*]+$/, '').replace(/\s+/g, ' ').trim();
   if (!s) return raw.trim();
   const isShouting = s === s.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(s);
   if (isShouting) {
     s = s
       .toLowerCase()
-      .replace(/(^|[\s\-/.'(])([a-záéíóúñ])/g, (_m, pre: string, ch: string) => pre + ch.toUpperCase())
+      .replace(/(^|[\s\-/.'(&])([a-záéíóúñ])/g, (_m, pre: string, ch: string) => pre + ch.toUpperCase())
       .replace(/\b(De|Del|La|Las|El|Los|Y|En|Al)\b/g, (w) => w.toLowerCase())
       .replace(/^./, (c) => c.toUpperCase());
   }

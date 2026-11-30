@@ -240,6 +240,18 @@ export async function repairData(): Promise<number> {
       count++;
     }
   });
+  // 3. Abonos en la tarjeta que venían de una entidad financiera (una nómina de Deel) y que la versión
+  //    anterior tomó por devoluciones: quedaban restando gasto en «Comisiones» o «Efectivo».
+  const { auto } = await getAuto();
+  await db.transaction('rw', db.txs, async () => {
+    for (const t of await db.txs.toArray()) {
+      if (t.deleted || t.manualCategory || !t.card || t.amount <= 0) continue;
+      if (t.categoryId !== 'c-comisiones' && t.categoryId !== 'c-efectivo') continue;
+      const next = auto(t.merchant, t.amount, false) ?? (t.raw ? auto(t.raw, t.amount, false) : null);
+      await db.txs.update(t.id, { card: false, categoryId: next, updatedAt: now, dirty: 1 });
+      count++;
+    }
+  });
   if (count) changed();
   return count + (await recategorize({ onlyMisfits: true }));
 }
@@ -370,7 +382,7 @@ export async function importTxs(candidates: ImportCandidate[]): Promise<ImportRe
         // ya estaba: si no lo has tocado tú, se le pone al día la clasificación
         const next = classify(c, known.merchant);
         const patch: Partial<Row<Tx>> = {};
-        if (next.card && !known.card) patch.card = true;
+        if (Boolean(known.card) !== next.card && known.source === 'import') patch.card = next.card;
         if (!known.manualCategory && (known.categoryId !== next.categoryId || next.fixed)) {
           patch.categoryId = next.categoryId;
           patch.manualCategory = next.fixed;

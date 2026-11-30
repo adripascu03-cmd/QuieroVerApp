@@ -102,6 +102,9 @@ const GROUPS: Group[] = [
 
 export const INVESTMENT_GROUP_ID = 'g-inversion';
 
+/** Sube cuando cambia el diccionario: la app vuelve a clasificar lo que no has tocado tú. */
+export const DICTIONARY_VERSION = 2;
+
 export function defaultCategories(now = 0): Category[] {
   const out: Category[] = [];
   GROUPS.forEach((g, gi) => {
@@ -132,6 +135,11 @@ export const BUILTIN_RULES: Record<string, string[]> = {
     'la sirena', 'supermercado', 'supermercados', 'supermercat', 'hipermercado', 'fruteria',
     'carniceria', 'pescaderia', 'panaderia', 'forn', 'ametller', 'veritas', 'sorli', 'lupa',
     'alimerka', 'family cash', 'costco', 'makro', 'mercat', 'mercado',
+    // Italia
+    'conad', 'coop', 'esselunga', 'eurospin', 'despar', 'eurospar', 'interspar', 'famila', 'tigros',
+    'cadoro', 'iper', 'ipercoop', 'penny', 'penny market', 'crai', 'bennet', 'unes', 'il gigante', 'prix',
+    'md', 'in s mercato', 'supermercato', 'supermercati', 'alimentari', 'panificio', 'macelleria',
+    'ortofrutta', 'salumeria',
   ],
   'c-restaurantes': [
     'restaurante', 'restaurant', 'rest', 'mcdonalds', 'mcdonald s', 'mcdonald', 'burger king',
@@ -142,11 +150,13 @@ export const BUILTIN_RULES: Record<string, string[]> = {
     'bodega', 'tagliatella', 'popeyes', 'tgb', 'udon', 'wok', 'ginos', 'la sureña', 'lizarran',
     'pans and company', 'rodilla', 'honest greens', 'grosso napoletano', 'carl s jr', 'cantina',
     'comedor', 'chiringuito', 'grill', 'bistro', 'osteria',
+    'ristorante', 'bacaro', 'paninoteca', 'rosticceria', 'piadineria', 'tavola calda', 'hostaria', 'locanda',
   ],
   'c-cafes': [
     'starbucks', 'cafe', 'cafeteria', 'coffee', 'bar', 'cerveceria', 'pub', 'granier', 'tim hortons',
     'dunkin', 'churreria', 'heladeria', 'gelateria', 'pasteleria', 'vermuteria', 'coctel',
     'llaollao', 'santagloria', '365 obrador', 'vivari', 'faborit', 'syra coffee',
+    'caffe', 'caffetteria', 'pasticceria', 'enoteca', 'birreria', 'gelato',
   ],
   'c-domicilio': ['glovo', 'just eat', 'justeat', 'uber eats', 'ubereats', 'deliveroo'],
   'c-gasolina': [
@@ -154,17 +164,21 @@ export const BUILTIN_RULES: Record<string, string[]> = {
     'petroprix', 'gasolinera', 'e s', 'estacion de servicio', 'estacion servicio', 'gasexpress',
     'bonarea energia', 'esclatoil', 'petrocat', 'meroil', 'avia', 'q8', 'carburantes',
     'gasolineras', 'tesla supercharger', 'electrolinera', 'iberdrola recarga', 'wenea', 'zunder',
+    'distributore', 'carburanti', 'benzina', 'eni', 'eni station', 'agip', 'tamoil', 'esso', 'ip',
+    'galoil', 'stazione di servizio',
   ],
   'c-parking': [
     'parking', 'aparcamiento', 'aparcament', 'saba', 'indigo', 'empark', 'telpark', 'easypark',
     'elparking', 'autopista', 'autopistas', 'peaje', 'abertis', 'zona azul', 'ora', 'bip drive',
     'via t', 'parkia', 'interparking', 'parclick', 'apparkb', 'smou',
+    'autostrade', 'autostrada', 'telepass', 'pedaggio', 'parcheggio', 'parcheggi', 'cav', 'cava4',
   ],
   'c-publico': [
     'metro', 'tmb', 'emt', 'bus', 'autobus', 'autobuses', 'alsa', 'avanza', 'cercanias',
     'renfe cercanias', 'rodalies', 'tram', 'tranvia', 'fgc', 'bicing', 'bicimad', 'tussam', 'crtm',
     'metrovalencia', 'euskotren', 'bizkaibus', 'metro bilbao', 'metro de madrid',
-    'tarjeta transporte', 'abono transporte', 'abono transportes', 'abono joven', 't mobilitat', 'monbus', 'sagales', 'moventis', 'lime', 'dott', 'voi',
+    'tarjeta transporte', 'abono transporte', 'abono transportes', 'abono joven', 't mobilitat',
+    'trenitalia', 'trenord', 'actv', 'atv', 'busitalia', 'atac', 'gtt', 'tper', 'biglietteria', 'monbus', 'sagales', 'moventis', 'lime', 'dott', 'voi',
   ],
   'c-taxi': ['uber', 'cabify', 'bolt', 'freenow', 'free now', 'taxi', 'taxis', 'pidetaxi'],
   'c-taller': [
@@ -181,6 +195,8 @@ export const BUILTIN_RULES: Record<string, string[]> = {
   'c-telefonia': [
     'movistar', 'vodafone', 'orange', 'yoigo', 'masmovil', 'digi', 'pepephone', 'o2', 'lowi',
     'simyo', 'jazztel', 'finetwork', 'telefonica', 'euskaltel', 'r cable', 'adamo',
+    'very mobile', 'iliad', 'tim', 'windtre', 'wind', 'fastweb', 'ho mobile', 'kena', 'postemobile',
+    'ricarica', 'ricarica automatica',
   ],
   'c-casa': [
     'ikea', 'leroy merlin', 'bricomart', 'obramat', 'brico depot', 'bricodepot', 'bauhaus',
@@ -208,19 +224,19 @@ export const BUILTIN_RULES: Record<string, string[]> = {
   'c-salidas': [
     'cine', 'cines', 'cinesa', 'yelmo', 'kinepolis', 'ocine', 'discoteca', 'ticketmaster',
     'entradas', 'dice', 'fever', 'eventbrite', 'ticketea', 'teatro', 'teatre', 'concierto',
-    'festival', 'bolera', 'karting', 'escape room', 'parque de atracciones', 'port aventura',
+    'festival', 'bolera', 'karting', 'escape room', 'parque de atracciones', 'port aventura', 'vivaticket', 'ticketone', 'cinema',
     'portaventura', 'museo', 'museu', 'zoo', 'aquarium',
   ],
   'c-deporte': [
     'gimnasio', 'gym', 'basic fit', 'basicfit', 'mcfit', 'vivagym', 'anytime fitness', 'dir',
     'metropolitan', 'padel', 'playtomic', 'decathlon', 'crossfit', 'piscina', 'polideportivo',
-    'forus', 'synergym', 'altafit', 'go fit', 'gofit', 'duet', 'fitness', 'strava', 'federacion',
+    'forus', 'synergym', 'altafit', 'go fit', 'gofit', 'duet', 'fitness', 'strava', 'federacion', 'palestra',
   ],
   'c-cultura': [
     'steam', 'steamgames', 'playstation', 'nintendo', 'xbox', 'fnac', 'casa del libro', 'libreria',
     'llibreria', 'kindle', 'game', 'epic games', 'riot games', 'blizzard', 'abacus', 'comic',
   ],
-  'c-farmacia': ['farmacia', 'parafarmacia', 'pharmacy', 'farmacias', 'promofarma', 'dosfarma'],
+  'c-farmacia': ['farmacia', 'parafarmacia', 'pharmacy', 'farmacias', 'promofarma', 'dosfarma', 'farmacie', 'erboristeria'],
   'c-medico': [
     'clinica', 'dentista', 'dental', 'hospital', 'sanitas', 'adeslas', 'optica', 'fisio',
     'fisioterapia', 'psicologo', 'psicologia', 'medico', 'centro medico', 'quironsalud', 'asisa',
@@ -231,6 +247,7 @@ export const BUILTIN_RULES: Record<string, string[]> = {
     'peluqueria', 'barberia', 'barber', 'barbershop', 'primor', 'druni', 'sephora', 'douglas',
     'estetica', 'perfumeria', 'rituals', 'kiko', 'mac cosmetics', 'the body shop', 'salon',
     'manicura', 'spa', 'masaje', 'lush', 'bodybell', 'clarel',
+    'parrucchiere', 'parrucchieri', 'barbiere', 'estetista', 'profumeria',
   ],
   'c-streaming': [
     'netflix', 'spotify', 'hbo', 'hbo max', 'max', 'disney', 'disney plus', 'prime video',
@@ -246,7 +263,7 @@ export const BUILTIN_RULES: Record<string, string[]> = {
   ],
   'c-vuelos': [
     'ryanair', 'vueling', 'iberia', 'easyjet', 'air europa', 'volotea', 'wizz air', 'wizzair',
-    'renfe', 'renfe viajeros', 'iryo', 'ouigo', 'trainline', 'blablacar', 'flixbus', 'omio',
+    'renfe', 'renfe viajeros', 'iryo', 'ouigo', 'trainline', 'blablacar', 'flixbus', 'omio', 'italo', 'frecciarossa',
     'lufthansa', 'klm', 'air france', 'tap', 'transavia', 'binter', 'aena', 'balearia',
     'trasmediterranea', 'skyscanner', 'edreams', 'kiwi com', 'europcar', 'hertz', 'sixt', 'avis',
     'goldcar', 'enterprise rent', 'centauro', 'record go',
@@ -263,7 +280,7 @@ export const BUILTIN_RULES: Record<string, string[]> = {
     'tasa', 'tasas', 'multa', 'ayuntamiento', 'ajuntament', 'seguridad social', 'tgss', 'ibi',
     'notaria', 'gestoria',
   ],
-  'c-nomina': ['nomina', 'salario', 'sueldo', 'payroll', 'gehalt', 'salary'],
+  'c-nomina': ['nomina', 'salario', 'sueldo', 'payroll', 'gehalt', 'salary', 'stipendio', 'deel', 'lets deel', 'let s deel', 'payoneer'],
   'c-intereses': [
     'interes', 'intereses', 'interest', 'interest payment', 'pago de intereses', 'zinsen',
     'dividendo', 'dividendos', 'dividend', 'dividende',
@@ -275,5 +292,5 @@ export const BUILTIN_RULES: Record<string, string[]> = {
     'etf', 'acciones', 'msci', 'ishares', 'vanguard', 'xtrackers', 'amundi', 'bitcoin', 'ethereum',
     'crypto', 'indexa', 'myinvestor', 'degiro', 'fondo', 'bonos', 'letras del tesoro',
   ],
-  'g-traspasos': ['traspaso', 'transferencia propia', 'entre mis cuentas', 'top up', 'recarga de saldo'],
+  'g-traspasos': ['traspaso', 'transferencia propia', 'entre mis cuentas', 'top up', 'recarga de saldo', 'revolut', 'wise', 'n26', 'bunq', 'monzo'],
 };

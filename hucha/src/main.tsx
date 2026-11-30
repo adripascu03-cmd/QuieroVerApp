@@ -7,7 +7,8 @@ import { IS_PREVIEW } from './lib/app.tsx';
 import { DataProvider } from './lib/data.tsx';
 import { db, initDb } from './lib/db.ts';
 import { loadDemo } from './lib/demo.ts';
-import { ensureSeed, repairData, setSetting } from './lib/store.ts';
+import { DICTIONARY_VERSION } from '../shared/defaults.ts';
+import { ensureSeed, recategorize, repairData, setSetting } from './lib/store.ts';
 import { startSync } from './lib/sync.ts';
 import { applyTheme, readTheme } from './lib/theme.ts';
 
@@ -16,6 +17,11 @@ async function boot() {
   const { persistent } = await initDb();
   await ensureSeed();
   await repairData().catch(() => 0);
+  // diccionario nuevo: se vuelve a pasar por lo que no has clasificado tú a mano
+  if ((await db.settings.get('local:dict'))?.value !== DICTIONARY_VERSION) {
+    await recategorize().catch(() => 0);
+    await setSetting('local:dict', DICTIONARY_VERSION);
+  }
   // la vista previa arranca con datos de ejemplo para que se vea qué hace la app
   if (IS_PREVIEW && (await db.txs.count()) === 0) await loadDemo();
   createRoot(document.getElementById('root')!).render(

@@ -186,3 +186,32 @@ describe('ensayo de importación', () => {
     expect(await db.txs.count()).toBe(0);
   });
 });
+
+// El caso que dejaba el mes con los ingresos casi a cero y el gasto en negativo: la nómina de Deel llega
+// como un abono en la tarjeta y se tomaba por una devolución, así que restaba gasto en vez de sumar ingreso.
+describe('nómina que llega como abono en la tarjeta', () => {
+  const payroll = { date: '2026-11-05', amount: 150000, description: 'Ltd, Lets Deel', card: false, type: 'CARD_TRANSACTION', externalId: 'tr:deel' };
+
+  it('se importa como ingreso', async () => {
+    await importTxs([payroll]);
+    const [t] = await alive();
+    expect(t).toMatchObject({ categoryId: 'c-nomina', merchant: 'Ltd, Lets Deel' });
+    expect(t.card).toBeFalsy();
+  });
+
+  it('los datos ya guardados se arreglan solos al abrir la app', async () => {
+    await db.txs.bulkPut([
+      { id: 'd1', date: '2026-11-05', amount: 150000, merchant: 'Ltd, Lets Deel', raw: 'Ltd, Lets Deel', categoryId: 'c-comisiones', card: true, source: 'import', hash: 'tr:deel', updatedAt: 1, dirty: 0 },
+      { id: 'd2', date: '2026-11-11', amount: 2995, merchant: 'Zara', raw: 'ZARA', categoryId: 'c-ropa', card: true, source: 'import', hash: 'tr:zara', updatedAt: 1, dirty: 0 },
+    ]);
+    expect(await repairData()).toBe(1);
+    expect(await db.txs.get('d1')).toMatchObject({ categoryId: 'c-nomina', card: false });
+    expect(await db.txs.get('d2')).toMatchObject({ categoryId: 'c-ropa', card: true }); // una devolución de verdad no se toca
+  });
+
+  it('y también al volver a importar el mismo archivo', async () => {
+    await db.txs.put({ id: 'd1', date: '2026-11-05', amount: 150000, merchant: 'Ltd, Lets Deel', categoryId: null, card: true, source: 'import', hash: 'tr:deel', updatedAt: 1, dirty: 0 });
+    expect((await importTxs([payroll])).updated).toBe(1);
+    expect(await db.txs.get('d1')).toMatchObject({ categoryId: 'c-nomina', card: false });
+  });
+});

@@ -54,7 +54,7 @@ const MCC: [codes: (number | [number, number])[], categoryId: string][] = [
   [[5813], 'c-cafes'],
   [[5541, 5542, 5983, 5552], 'c-gasolina'],
   [[7523, 4784, 7521], 'c-parking'],
-  [[4111, 4131, 4789], 'c-publico'],
+  [[4111, 4112, 4131, 4789], 'c-publico'],
   [[4121], 'c-taxi'],
   [[7531, 7534, 7535, 7538, 7542, 7549, 5533, 5532, 6300, 5511, 5521], 'c-taller'],
   [[6513], 'c-alquiler'],
@@ -66,17 +66,19 @@ const MCC: [codes: (number | [number, number])[], categoryId: string][] = [
   [[5310, 5311, 5331, 5399, 5943, 5945, 5964, 5969, 5992, 5993, 5999, 5262], 'c-compras'],
   [[7832, 7922, 7929, 7933, 7991, 7996, 7998, 7999, 5813], 'c-salidas'],
   [[7941, 7997, 7032, 5941, 5940, 7911], 'c-deporte'],
-  [[5942, 5192, 5994, 5816, 7993, 7994, 5735, 5733], 'c-cultura'],
+  [[5942, 5192, 5994, 5816, 7993, 7994, 5735, 5733, 8699, 8641], 'c-cultura'],
   [[5912, 5122], 'c-farmacia'],
   [[8011, 8021, 8031, 8041, 8042, 8043, 8049, 8050, 8062, 8071, 8099, 5975, 5976, 742], 'c-medico'],
   [[7230, 7297, 7298, 5977], 'c-cuidado'],
   [[4899, 5815], 'c-streaming'],
   [[5817, 5818, 5968, 7372, 7379, 4816], 'c-apps'],
-  [[[3000, 3350], 4511, 4112, 4411, 4722, 4723, [3351, 3500], 7512, 7513, 7519], 'c-vuelos'],
+  [[[3000, 3350], 4511, 4411, 4722, 4723, [3351, 3500], 7512, 7513, 7519], 'c-vuelos'],
   [[[3501, 3999], 7011, 7012, 7033], 'c-alojamiento'],
   [[5947, 8398, 8641, 8661], 'c-regalos'],
   [[6010, 6011], 'c-efectivo'],
-  [[9311, 9222, 9399, 9211, 6012], 'c-comisiones'],
+  [[9311, 9222, 9399, 9211], 'c-comisiones'],
+  // pagar con la tarjeta a otra entidad financiera es mover dinero (recargar Revolut, un monedero), no gastarlo
+  [[6012, 6051, 6540, 4829, 6211], 'g-traspasos'],
 ];
 
 export function categoryFromMcc(code: string | undefined): string | null {
@@ -89,6 +91,12 @@ export function categoryFromMcc(code: string | undefined): string | null {
   }
   return null;
 }
+
+/**
+ * Entidades financieras y envíos de dinero. Cuando una de estas te abona dinero en la tarjeta no es
+ * una devolución de una compra: es un cobro. Así paga Deel las nóminas, por ejemplo.
+ */
+const PAYOUT_MCC = new Set([4829, 6010, 6011, 6012, 6051, 6211, 6536, 6537, 6538, 6540]);
 
 const TR_INVEST = new Set([
   'BUY', 'SELL', 'FINAL_MATURITY', 'TILG', 'PRIVATE_MARKET_BUY', 'PRIVATE_MARKET_SELL', 'SEC_ACCOUNT',
@@ -152,7 +160,12 @@ function parseTradeRepublic(rows: Row[]): Omit<ParsedFile, 'columns'> {
     if (type.startsWith('CARD_')) {
       // el comercio viene en `name` (archivo nuevo) o en `description` (archivo antiguo)
       const merchant = name || description || 'Pago con tarjeta';
-      out.push({ ...base, description: merchant, card: true, fallbackCategoryId: categoryFromMcc(r.mcc_code) });
+      if (amount > 0 && PAYOUT_MCC.has(Number(r.mcc_code))) {
+        // dinero que te mandan a la tarjeta: es un ingreso, no una devolución
+        out.push({ ...base, description: merchant, card: false });
+      } else {
+        out.push({ ...base, description: merchant, card: true, fallbackCategoryId: categoryFromMcc(r.mcc_code) });
+      }
     } else if ((r.category ?? '').toUpperCase() === 'TRADING' || TR_INVEST.has(type)) {
       const verb = type === 'BUY' ? 'Compra' : type === 'SELL' ? 'Venta' : type === 'BENEFITS_SAVEBACK' ? 'Saveback' : 'Inversión';
       out.push({ ...base, description: description || name, merchant: name ? `${verb} ${name}` : verb, categoryId: 'g-inversion' });

@@ -14,6 +14,8 @@ Qué hace la app con cada tipo de movimiento:
 |---|---|
 | Pago con tarjeta | Gasto. Se clasifica por el nombre del comercio; si no lo conoce, por el tipo de comercio que marca la tarjeta. |
 | Devolución de tarjeta | Resta gasto en esa misma categoría. |
+| Abono en la tarjeta desde una entidad financiera | Ingreso. Así pagan las nóminas plataformas como Deel: en el archivo aparece como un «pago con tarjeta» en positivo, pero no es una devolución. |
+| Pago con tarjeta a otra entidad financiera (recargar Revolut, un monedero) | «Traspasos»: es dinero tuyo que cambia de sitio, no cuenta como gasto. Si para ti sí lo es, cámbiale la categoría y marca «usar siempre». |
 | Compra o venta de valores, plan de inversión, Saveback | «Inversión y ahorro»: no cuenta como gasto. |
 | Intereses y dividendos | Ingreso, en «Intereses y dividendos». |
 | Recarga de saldo con tarjeta | «Traspasos»: no cuenta. |
