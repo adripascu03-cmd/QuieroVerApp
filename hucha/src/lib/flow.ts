@@ -22,6 +22,8 @@ export interface FlowNode {
   budget?: number | null;
   /** Filtro para ver sus movimientos. */
   filter: TxFilter;
+  /** Los movimientos que suma este nodo. */
+  txs: Tx[];
   children: FlowNode[];
 }
 
@@ -55,12 +57,13 @@ function merchants(
   parent: { id: string; level: number; side: 'center' | 'in' | 'out'; color: number; amount: number },
 ): FlowNode[] {
   const side = parent.side === 'in' ? 'in' : 'out';
-  const map = new Map<string, { name: string; amount: number; count: number }>();
+  const map = new Map<string, { name: string; amount: number; count: number; txs: Tx[] }>();
   for (const t of txs) {
     const key = normalize(t.merchant) || '—';
-    const m = map.get(key) ?? { name: t.merchant, amount: 0, count: 0 };
+    const m = map.get(key) ?? { name: t.merchant, amount: 0, count: 0, txs: [] };
     m.amount += t.amount * sign;
     m.count++;
+    m.txs.push(t);
     map.set(key, m);
   }
   const sorted = [...map.entries()].filter(([, m]) => m.amount > 0).sort((a, b) => b[1].amount - a[1].amount);
@@ -69,7 +72,7 @@ function merchants(
   const out: FlowNode[] = top.map(([key, m]) => ({
     id: `${parent.id}/m:${key}`, level: parent.level + 1, side, kind: 'merchant', name: m.name,
     icon: 'Store', color: parent.color, amount: m.amount, count: m.count,
-    share: parent.amount > 0 ? m.amount / parent.amount : 0, filter: { query: m.name }, children: [],
+    share: parent.amount > 0 ? m.amount / parent.amount : 0, filter: { query: m.name }, txs: m.txs, children: [],
   }));
   if (rest.length > 0) {
     const amount = rest.reduce((a, [, m]) => a + m.amount, 0);
@@ -77,7 +80,7 @@ function merchants(
       id: `${parent.id}/m:_otros`, level: parent.level + 1, side, kind: 'merchant',
       name: `${rest.length} más`, icon: 'Ellipsis', color: parent.color, amount,
       count: rest.reduce((a, [, m]) => a + m.count, 0),
-      share: parent.amount > 0 ? amount / parent.amount : 0, filter: {}, children: [],
+      share: parent.amount > 0 ? amount / parent.amount : 0, filter: {}, txs: rest.flatMap(([, m]) => m.txs), children: [],
     });
   }
   return out;
@@ -123,7 +126,7 @@ export function buildFlow(txs: Tx[], idx: CatIndex, month: string): Flow {
       id: `out/${gid}`, level: 2, side: 'out', kind: 'category',
       name: g?.name ?? 'Sin clasificar', icon: g?.icon ?? 'CircleHelp', color: g?.color ?? 0,
       amount: entry.total.amount, count: entry.total.count, share: expense > 0 ? entry.total.amount / expense : 0,
-      budget: g?.budget ?? null, filter: { groupId: gid }, children: [],
+      budget: g?.budget ?? null, filter: { groupId: gid }, txs: entry.total.txs, children: [],
     };
     const realSubs = [...entry.subs.entries()].filter(([k, b]) => k !== '_general' && b.amount > 0);
     if (realSubs.length === 0) {
@@ -137,7 +140,7 @@ export function buildFlow(txs: Tx[], idx: CatIndex, month: string): Flow {
           id: `${node.id}/${key}`, level: 3, side: 'out', kind: 'category',
           name: c?.name ?? 'Sin subcategoría', icon: c?.icon ?? node.icon, color: node.color,
           amount: b.amount, count: b.count, share: b.amount / node.amount, budget: c?.budget ?? null,
-          filter: { categoryId: c?.id ?? gid }, children: [],
+          filter: { categoryId: c?.id ?? gid }, txs: b.txs, children: [],
         };
         sub.children = merchants(b.txs, -1, sub);
         node.children.push(sub);
@@ -156,7 +159,7 @@ export function buildFlow(txs: Tx[], idx: CatIndex, month: string): Flow {
       id: `in/${key}`, level: 2, side: 'in', kind: 'category',
       name: c?.name ?? 'Sin clasificar', icon: c?.icon ?? 'CircleHelp', color: -1,
       amount: b.amount, count: b.count, share: income > 0 ? b.amount / income : 0,
-      filter: c ? { categoryId: c.id } : { uncategorized: true, kind: 'income' }, children: [],
+      filter: c ? { categoryId: c.id } : { uncategorized: true, kind: 'income' }, txs: b.txs, children: [],
     };
     node.children = merchants(b.txs, 1, node);
     inChildren.push(node);
@@ -166,16 +169,16 @@ export function buildFlow(txs: Tx[], idx: CatIndex, month: string): Flow {
   const hubIn: FlowNode = {
     id: 'in', level: 1, side: 'in', kind: 'hub', name: 'Ingresos', icon: 'Wallet', color: -1,
     amount: Math.max(0, income), count: inChildren.reduce((a, n) => a + n.count, 0), share: 1,
-    filter: { kind: 'income' }, children: inChildren,
+    filter: { kind: 'income' }, txs: [], children: inChildren,
   };
   const hubOut: FlowNode = {
     id: 'out', level: 1, side: 'out', kind: 'hub', name: 'Gastos', icon: 'Receipt', color: -1,
     amount: Math.max(0, expense), count: outChildren.reduce((a, n) => a + n.count, 0), share: 1,
-    filter: { kind: 'expense' }, children: outChildren,
+    filter: { kind: 'expense' }, txs: [], children: outChildren,
   };
   const root: FlowNode = {
     id: 'root', level: 0, side: 'center', kind: 'root', name: 'Balance', icon: 'PiggyBank', color: -1,
-    amount: Math.abs(income - expense), count: list.length, share: 1, filter: {},
+    amount: Math.abs(income - expense), count: list.length, share: 1, filter: {}, txs: [],
     children: [hubIn, hubOut].filter((h) => h.amount > 0),
   };
 

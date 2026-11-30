@@ -1,9 +1,9 @@
-import { ChevronLeft, ChevronRight, Hand } from 'lucide-react';
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { Bubbles } from '../charts/Bubbles.tsx';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { Meter } from '../charts/Bars.tsx';
+import { FlowTree } from '../charts/FlowTree.tsx';
 import { TriageSheet } from '../components/TriageSheet.tsx';
-import { Button, CatChip, Counter, EmptyState, MonthSwitcher } from '../components/ui.tsx';
+import { Button, CatChip, Counter, EmptyState, MonthSwitcher, Swatch } from '../components/ui.tsx';
 import { useApp } from '../lib/app.tsx';
 import { useData } from '../lib/data.tsx';
 import { monthOf, today } from '../lib/dates.ts';
@@ -15,8 +15,19 @@ import { iconFor } from '../lib/icons.ts';
 import { buildInsights, type Insight } from '../lib/insights.ts';
 import { TxRow } from './Movimientos.tsx';
 
-// three.js pesa: se descarga aparte, cuando la pantalla ya está pintada
-const MoneyMap = lazy(() => import('../three/MoneyMap.tsx'));
+/** Alto del dibujo: en el móvil, lo que queda de pantalla bajo el balance; en grande, fijo. */
+function useStageHeight(wide: boolean): number {
+  const measure = () => (wide ? 540 : Math.max(400, Math.min(600, window.innerHeight - 330)));
+  const [h, setH] = useState(measure);
+  useEffect(() => {
+    const on = () => setH(measure());
+    on();
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wide]);
+  return h;
+}
 
 export function Inicio() {
   const { txs, idx, ready } = useData();
@@ -25,9 +36,9 @@ export function Inicio() {
   const flow = useMemo(() => buildFlow(txs, idx, month), [txs, idx, month]);
   const insights = useMemo(() => buildInsights(txs, idx, month, now), [txs, idx, month, now]);
   const [rawPath, setPath] = useState<string[]>(['root']);
-  const [flat, setFlat] = useState(false);
   const [triage, setTriage] = useState(false);
   const wide = useMediaQuery('(min-width: 1024px)');
+  const stageHeight = useStageHeight(wide);
 
   useEffect(() => setPath(['root']), [month]);
   // si un nodo abierto desaparece (lo acabas de reclasificar), el mapa vuelve hasta donde siga existiendo
@@ -68,6 +79,8 @@ export function Inicio() {
   }
 
   const empty = flow.root.children.length === 0;
+  // «abierto» = hay un grupo (o algo más hondo) seleccionado; si no, se ve el mes entero
+  const opened = selected.level >= 2;
   const spentRatio = flow.income > 0 ? flow.expense / flow.income : flow.expense > 0 ? 1 : 0;
   const latest = txs.filter((t) => monthOf(t.date) === month).slice(0, 4);
 
@@ -97,50 +110,50 @@ export function Inicio() {
         </section>
 
         <div className="hidden lg:flex lg:flex-col lg:gap-6">
-          {!empty && path.length > 1 && <Detail node={selected} flow={flow} onOpen={select} onShow={() => showTxs(selected.filter)} />}
+          {!empty && opened && <Detail node={selected} flow={flow} onOpen={select} onShow={() => showTxs(selected.filter)} />}
           <Insights items={insights} onTriage={() => setTriage(true)} />
           <Latest txs={latest} />
         </div>
       </div>
 
-      {/* ---- el mapa */}
-      <section className="relative -mx-4 lg:col-span-7 lg:mx-0" aria-label="Mapa del dinero del mes">
-        {/* en el móvil ocupa justo lo que queda de pantalla bajo el balance */}
-        <div className="map-stage relative h-[clamp(340px,calc(100dvh-352px),560px)] lg:h-[640px]">
+      {/* ---- el dibujo del mes */}
+      <section className="flex flex-col gap-3 lg:col-span-7" aria-label="El dinero del mes">
+        <div className="map-stage relative -mx-4 lg:mx-0">
           {empty ? (
-            <p className="absolute inset-0 grid place-items-center px-8 text-center text-[14px] text-ink-2">
+            <p className="grid place-items-center px-8 text-center text-[14px] text-ink-2" style={{ height: 200 }}>
               Sin movimientos en {monthName(month)}.
             </p>
-          ) : flat ? (
-            <div className="px-4 pt-2"><FlatMap flow={flow} path={path} onSelect={select} /></div>
           ) : (
-            <Suspense fallback={<p className="absolute inset-0 grid place-items-center text-[13px] text-ink-2">Preparando el mapa…</p>}>
-              <MoneyMap
-                flow={flow} path={path} onSelect={select} onUnsupported={() => setFlat(true)}
-                caption={`${monthName(month)} · ${moneySigned(flow.net)}`} reserve={wide ? 0 : 0.36}
-              />
-            </Suspense>
+            <FlowTree flow={flow} path={path} onSelect={select} onOpenTx={openTx} monthLabel={monthName(month)} height={stageHeight} />
           )}
-
-          {!empty && path.length > 1 && (
+          {!empty && opened && (
             <button
               type="button" onClick={() => setPath(path.slice(0, -1))}
-              className="glass absolute top-3 left-4 z-[3000] inline-flex h-9 items-center gap-1 rounded-full border border-line pr-3.5 pl-2 text-[13px] font-medium"
+              className="glass absolute top-2 left-4 inline-flex h-9 items-center gap-1 rounded-full border border-line pr-3.5 pl-2 text-[13px] font-medium lg:left-0"
             >
-              <ChevronLeft size={16} aria-hidden="true" /> {path.length === 2 ? 'Todo el mes' : (flow.byId.get(path[path.length - 2])?.name ?? 'Volver')}
+              <ChevronLeft size={16} aria-hidden="true" /> {path.length <= 3 ? 'Todo el mes' : (flow.byId.get(path[path.length - 2])?.name ?? 'Volver')}
             </button>
           )}
-          {!empty && !flat && path.length === 1 && (
-            <p className="pointer-events-none absolute top-3 right-4 z-[3000] inline-flex items-center gap-1.5 text-[12px] text-ink-2">
-              <Hand size={13} aria-hidden="true" /> Toca un nodo · arrastra para girar
-            </p>
-          )}
-          {!empty && path.length > 1 && !wide && (
-            <div className="absolute inset-x-4 bottom-3 z-[3000]">
-              <Detail node={selected} flow={flow} onOpen={select} onShow={() => showTxs(selected.filter)} floating />
-            </div>
-          )}
         </div>
+
+        {!empty && !opened && (
+          <>
+            <p className="text-[12.5px] text-ink-2">Cada punto es un movimiento. Toca un grupo para abrirlo, o un punto para verlo.</p>
+            <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0" aria-label="Grupos de gasto">
+              {(flow.byId.get('out')?.children ?? []).map((g) => (
+                <li key={g.id} className="shrink-0">
+                  <button
+                    type="button" onClick={() => select(g.id)}
+                    className="inline-flex h-9 items-center gap-2 rounded-full bg-surface px-3 text-[13px] font-medium whitespace-nowrap hover:bg-line"
+                  >
+                    <Swatch color={g.color} className="rounded-full" /> {g.name} <span className="tnum text-ink-2">{money0(g.amount)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {!empty && opened && !wide && <Detail node={selected} flow={flow} onOpen={select} onShow={() => showTxs(selected.filter)} />}
       </section>
 
       <div className="flex flex-col gap-6 lg:hidden">
@@ -154,22 +167,13 @@ export function Inicio() {
 }
 
 /** La ficha del nodo abierto: cuánto es, qué parte supone y a dónde seguir. */
-function Detail({
-  node, flow, onOpen, onShow, floating = false,
-}: {
-  node: FlowNode;
-  flow: Flow;
-  onOpen: (id: string) => void;
-  onShow: () => void;
-  /** sobre el mapa (móvil) o en la columna (pantalla grande) */
-  floating?: boolean;
-}) {
+function Detail({ node, flow, onOpen, onShow }: { node: FlowNode; flow: Flow; onOpen: (id: string) => void; onShow: () => void }) {
   const parent = flow.byId.get(flow.parentOf.get(node.id) ?? '');
   const of = node.level === 2 ? (node.side === 'in' ? 'de tus ingresos' : 'de tus gastos') : parent ? `de ${parent.name}` : '';
   const biggest = node.children[0];
   const hasFilter = Object.keys(node.filter).length > 0;
   return (
-    <div key={node.id} className={`sheet-enter flex flex-col gap-3 rounded-[20px] border border-line p-4 ${floating ? 'glass shadow-float' : 'bg-surface'}`}>
+    <div key={node.id} className="sheet-enter flex flex-col gap-3 rounded-[20px] bg-surface p-4">
       <div className="flex items-center gap-3">
         <CatChip icon={node.icon} color={node.color < 0 ? 0 : node.color} size={38} />
         <div className="min-w-0 flex-1">
@@ -190,23 +194,6 @@ function Detail({
         )}
       </div>
     </div>
-  );
-}
-
-/** Versión plana del mapa, para navegadores que no pueden pintar 3D. */
-function FlatMap({ flow, path, onSelect }: { flow: Flow; path: string[]; onSelect: (id: string) => void }) {
-  const out = flow.byId.get('out');
-  const focus = path.find((id) => id.startsWith('out/') && id.split('/').length === 2) ?? null;
-  if (!out) return null;
-  return (
-    <Bubbles
-      items={out.children.map((g) => ({
-        id: g.id, name: g.name, icon: g.icon, color: g.color, amount: g.amount, share: g.share,
-        children: g.children.map((c) => ({ id: c.id, name: c.name, icon: c.icon, color: g.color, amount: c.amount, share: c.share })),
-      }))}
-      focus={focus}
-      onFocus={(id) => onSelect(id ?? 'root')}
-    />
   );
 }
 

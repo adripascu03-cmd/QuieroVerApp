@@ -124,3 +124,17 @@ describe('avisos', () => {
     expect(buildInsights(data, idx, '2025-01', '2026-11-15')).toEqual([]);
   });
 });
+
+describe('reparto de hilos', () => {
+  it('suma exacto, da al menos uno a quien tiene algo y nada a quien no', async () => {
+    const { allot } = await import('../charts/FlowTree.tsx');
+    expect(allot([50, 30, 20], 10)).toEqual([5, 3, 2]);
+    const tiny = allot([1000, 1, 1, 0], 20);
+    expect(tiny.reduce((a, b) => a + b, 0)).toBe(20);
+    expect(tiny[1]).toBe(1);
+    expect(tiny[2]).toBe(1);
+    expect(tiny[3]).toBe(0);
+    expect(allot([0, 0], 10)).toEqual([0, 0]);
+    expect(allot([3, 3, 3], 10).reduce((a, b) => a + b, 0)).toBe(10);
+  });
+});
