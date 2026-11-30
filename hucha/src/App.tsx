@@ -63,31 +63,32 @@ export function App({ persistent }: { persistent: boolean }) {
     <AppContext.Provider value={ctx}>
       <div className="min-h-full lg:pl-[236px]">
         {/* barra lateral: pantallas grandes */}
-        <aside className="glass fixed inset-y-0 left-0 z-20 hidden w-[236px] flex-col gap-1 border-r border-line px-3 pt-6 pb-4 lg:flex">
-          <div className="flex items-center gap-2.5 px-3 pb-6">
+        <aside className="glass fixed inset-y-0 left-0 z-20 hidden w-[236px] flex-col gap-1 border-r border-line pt-7 pb-5 pl-6 lg:flex">
+          <div className="flex items-center gap-2.5 pb-8">
             <Logo />
             <span className="font-display text-[22px] font-semibold tracking-[-0.02em]">Hucha</span>
           </div>
-          <nav className="flex flex-col gap-0.5" aria-label="Secciones">
+          {/* el borde derecho de la barra es el hilo; la sección activa lleva su nudo sobre él */}
+          <nav className="flex flex-col" aria-label="Secciones">
             {NAV.map((n) => (
               <button
                 key={n.route} type="button" onClick={() => go(n.route)} aria-current={route === n.route ? 'page' : undefined}
-                className={`flex h-10 items-center gap-3 rounded-ctl px-3 text-[14.5px] font-medium transition-colors ${
-                  route === n.route ? 'bg-well text-ink' : 'text-ink-2 hover:bg-well hover:text-ink'
+                className={`nav-side relative flex h-11 items-center gap-3 text-left text-[14.5px] transition-colors ${
+                  route === n.route ? 'font-semibold text-ink' : 'font-medium text-ink-2 hover:text-ink'
                 }`}
               >
-                <n.icon size={18} aria-hidden="true" /> {n.label}
+                <n.icon size={18} strokeWidth={1.7} aria-hidden="true" /> {n.label}
               </button>
             ))}
           </nav>
           <button
             type="button" onClick={() => setSheet({})}
-            className="mt-4 flex h-11 items-center justify-center gap-2 rounded-ctl bg-inverse font-medium text-on-inverse hover:opacity-90"
+            className="mt-6 mr-6 flex h-11 items-center justify-center gap-2 rounded-full border-[1.5px] border-ink font-medium transition-colors hover:bg-inverse hover:text-on-inverse"
           >
-            <Plus size={18} aria-hidden="true" /> Añadir movimiento
+            <Plus size={18} strokeWidth={1.8} aria-hidden="true" /> Añadir movimiento
           </button>
           {!IS_PREVIEW && (
-            <p className="mt-auto px-3 text-[12px] text-ink-2">
+            <p className="label mt-auto pr-6 normal-case">
               {sync.state === 'off' ? 'Datos solo en este dispositivo' : sync.state === 'error' ? 'Sin conexión: se sube al volver' : sync.state === 'syncing' ? 'Sincronizando…' : 'Sincronizado'}
             </p>
           )}
@@ -143,19 +144,19 @@ export function App({ persistent }: { persistent: boolean }) {
                 {i === 2 && (
                   <button
                     type="button" onClick={() => setSheet({})} aria-label="Añadir movimiento"
-                    className="mx-auto grid size-12 place-items-center rounded-full bg-inverse text-on-inverse shadow-float active:scale-95"
+                    className="mx-auto grid size-12 place-items-center rounded-full border-[1.5px] border-ink bg-page transition-transform active:scale-95"
                   >
-                    <Plus size={24} />
+                    <Plus size={22} strokeWidth={1.8} />
                   </button>
                 )}
                 <button
                   type="button" onClick={() => go(n.route)}
                   aria-current={(MOBILE_HOME[route] ?? route) === n.route ? 'page' : undefined}
-                  className={`flex h-full flex-col items-center justify-center gap-1 text-[10.5px] font-medium ${
-                    (MOBILE_HOME[route] ?? route) === n.route ? 'text-ink' : 'text-ink-3'
+                  className={`nav-tab relative flex h-full flex-col items-center justify-center gap-1 text-[10.5px] ${
+                    (MOBILE_HOME[route] ?? route) === n.route ? 'font-semibold text-ink' : 'font-medium text-ink-3'
                   }`}
                 >
-                  <n.icon size={21} strokeWidth={(MOBILE_HOME[route] ?? route) === n.route ? 2.4 : 2} aria-hidden="true" />
+                  <n.icon size={21} strokeWidth={1.7} aria-hidden="true" />
                   {n.label}
                 </button>
               </div>

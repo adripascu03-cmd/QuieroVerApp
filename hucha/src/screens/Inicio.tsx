@@ -144,7 +144,7 @@ export function Inicio() {
                 <li key={g.id} className="shrink-0">
                   <button
                     type="button" onClick={() => select(g.id)}
-                    className="inline-flex h-9 items-center gap-2 rounded-full bg-surface px-3 text-[13px] font-medium whitespace-nowrap hover:bg-line"
+                    className="inline-flex h-9 items-center gap-2 rounded-full border border-line px-3 text-[13px] font-medium whitespace-nowrap transition-colors hover:border-ink-3"
                   >
                     <Swatch color={g.color} className="rounded-full" /> {g.name} <span className="tnum text-ink-2">{money0(g.amount)}</span>
                   </button>
@@ -173,7 +173,7 @@ function Detail({ node, flow, onOpen, onShow }: { node: FlowNode; flow: Flow; on
   const biggest = node.children[0];
   const hasFilter = Object.keys(node.filter).length > 0;
   return (
-    <div key={node.id} className="sheet-enter flex flex-col gap-3 rounded-[20px] bg-surface p-4">
+    <div key={node.id} className="sheet-enter card flex flex-col gap-3 p-4">
       <div className="flex items-center gap-3">
         <CatChip icon={node.icon} color={node.color < 0 ? 0 : node.color} size={38} />
         <div className="min-w-0 flex-1">
@@ -248,7 +248,7 @@ function Latest({ txs }: { txs: ReturnType<typeof useData>['txs'] }) {
         <h2 className="label">Lo último</h2>
         <button type="button" onClick={() => go('movimientos')} className="text-[13px] font-semibold underline underline-offset-2">Ver todo</button>
       </div>
-      <ul className="card divide-y divide-line overflow-hidden">
+      <ul className="divide-y divide-line">
         {txs.map((t) => <TxRow key={t.id} t={t} idx={idx} onOpen={() => openTx(t)} />)}
       </ul>
     </section>

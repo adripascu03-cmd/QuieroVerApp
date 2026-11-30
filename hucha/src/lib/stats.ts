@@ -155,6 +155,44 @@ export function summarizeMonth(txs: Tx[], idx: CatIndex, month: string): MonthSu
   };
 }
 
+export interface DayDetail {
+  /** 1-31 */
+  day: number;
+  /** Gasto neto del día (las devoluciones restan). */
+  spent: number;
+  /** Tono del grupo en el que más se gastó ese día. */
+  color: number;
+  /** Los pagos del día, de mayor a menor. */
+  items: { tx: Tx; value: number; color: number }[];
+}
+
+/** El mes día a día, con cada pago por separado: lo que dibujan el ritmo y el calendario de puntos. */
+export function dayDetails(txs: Tx[], idx: CatIndex, month: string): DayDetail[] {
+  const out: DayDetail[] = Array.from({ length: daysInMonth(month) }, (_, i) => ({ day: i + 1, spent: 0, color: 0, items: [] }));
+  const byColor = out.map(() => new Map<number, number>());
+  for (const t of txsOfMonth(txs, month)) {
+    if (kindOf(idx, t) !== 'expense') continue;
+    const d = dayOfMonth(t.date) - 1;
+    const value = -t.amount;
+    out[d].spent += value;
+    if (value <= 0) continue;
+    const color = colorOf(idx, t.categoryId);
+    out[d].items.push({ tx: t, value, color });
+    byColor[d].set(color, (byColor[d].get(color) ?? 0) + value);
+  }
+  out.forEach((o, i) => {
+    let best = -1;
+    for (const [color, v] of byColor[i]) {
+      if (v > best) {
+        best = v;
+        o.color = color;
+      }
+    }
+    o.items.sort((a, b) => b.value - a.value);
+  });
+  return out;
+}
+
 /** Gasto acumulado día a día: [día 1, día 1+2, …] */
 export function cumulative(daily: number[]): number[] {
   let acc = 0;

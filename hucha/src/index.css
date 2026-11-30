@@ -340,9 +340,36 @@
       linear-gradient(225deg, var(--surface) 50%, transparent 50%) 0 0 / 14px 10px repeat-x;
   }
 
+  /* una tarjeta es un contorno fino sobre la página, no un bloque de color */
   .card {
-    background: var(--surface);
+    border: 1px solid var(--line);
     border-radius: var(--radius-card);
+  }
+
+  /* navegación: la sección activa lleva un nudo sobre el hilo (el borde de la barra) */
+  .nav-tab[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    top: -4.5px;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 0 0 2.5px var(--page);
+  }
+  .nav-side[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    right: -4.5px;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 0 0 2.5px var(--page);
   }
 
   /* el mes dibujado como un haz de hilos */

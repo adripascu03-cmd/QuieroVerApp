@@ -9,7 +9,7 @@ Vive en esta carpeta, aparte de la app de iOS «Quiero ver» que hay en la raíz
 - **Inicio**: el balance del mes en una sola cifra y, debajo, **el mes dibujado como un haz de hilos**: el dinero entra por arriba, los hilos se juntan en el centro y se abren hacia cada grupo de gasto con su color; de cada grupo cuelgan sus movimientos como puntos (uno por pago, más grande cuanto mayor fue). Al tocar un grupo se abre en subcategorías y comercios; al tocar un punto se abre ese movimiento.
 - **Para ti**: avisos sacados de tus movimientos (cuánto puedes gastar al día, cómo vas frente al mes pasado, tu costumbre del mes, el pago que se sale de lo normal, lo que suman las suscripciones al año).
 - **Clasificar en un momento**: lo que queda sin categoría se resuelve de uno en uno; la app propone según el tipo de movimiento (una transferencia grande a una persona suele ser el alquiler) y recuerda la respuesta.
-- **Análisis**: el detalle del mes para quien quiera bajar a los gráficos: ritmo de gasto frente al mes anterior, previsión de cierre, reparto por grupos, calendario de gasto diario, evolución de seis meses y comercios donde más gastas.
+- **Análisis**: tres dibujos con el mismo lenguaje que el de inicio (hilos finos y puntos). **Ritmo**: lo gastado día a día como un hilo con una cuenta por cada día con gasto, frente al hilo del mes anterior y con la previsión de cierre. **Día a día**: un calendario donde cada pago es un punto de su color. **Entra y sale**: por cada mes, un anillo (lo que entró) y un punto (lo que salió) unidos por un hilo que mide lo que te quedó.
 - **Categorías a tu medida**: grupos (Comida, Vehículo y transporte, Ropa y compras…) con subcategorías, color, icono y presupuesto mensual. Puedes crear, cambiar y borrar los que quieras.
 - **Clasificación automática**: reconoce unos 850 comercios habituales en España e Italia. Cuando corriges uno, puedes marcar «usar siempre» y lo recuerda para los siguientes y para los que ya había.
 - **Trade Republic**: importa la exportación oficial de transacciones (CSV). No duplica aunque importes el mismo periodo dos veces. Ver [docs/trade-republic.md](docs/trade-republic.md).
@@ -42,7 +42,7 @@ npm run dev:server   # el servidor, en http://localhost:8787 (en otra terminal)
 ## Comprobaciones
 
 ```
-npm test             # 123 pruebas: importes, clasificador, cálculos, flujo del mes, avisos, importadores, almacenamiento
+npm test             # 124 pruebas: importes, clasificador, cálculos, flujo del mes, avisos, importadores, almacenamiento
 npm run typecheck
 node worker/e2e.mjs  # servidor de punta a punta; necesita `npm run dev:server` sobre una base vacía
 ```

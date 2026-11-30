@@ -122,7 +122,7 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-ctl bg-well p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex gap-6 border-b border-line">
       {options.map((o) => (
         <button
           key={o.value}
@@ -130,8 +130,8 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`h-9 rounded-[9px] px-3.5 text-[14px] font-medium transition-colors ${
-            value === o.value ? 'bg-surface text-ink shadow-float' : 'text-ink-2 hover:text-ink'
+          className={`relative -mb-px h-10 border-b-[1.5px] text-[14.5px] transition-colors ${
+            value === o.value ? 'border-ink font-semibold text-ink' : 'border-transparent font-medium text-ink-2 hover:text-ink'
           }`}
         >
           {o.label}
@@ -246,8 +246,8 @@ export function Card({
       {(title || action) && (
         <header className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {title && <h2 className="text-[16px] font-semibold leading-tight">{title}</h2>}
-            {subtitle && <p className="mt-1 text-[13px] text-ink-2">{subtitle}</p>}
+            {title && <h2 className="label">{title}</h2>}
+            {subtitle && <p className="mt-1.5 text-[14px] leading-snug text-ink-2">{subtitle}</p>}
           </div>
           {action}
         </header>

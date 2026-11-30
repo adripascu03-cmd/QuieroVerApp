@@ -1,15 +1,18 @@
 import { ChartColumn, Table as TableIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Card, IconButton } from '../components/ui.tsx';
+import { IconButton } from '../components/ui.tsx';
 
 export interface TableData {
   headers: string[];
   rows: (string | number)[][];
 }
 
-/** Tarjeta de gráfico. Todo gráfico tiene su versión en tabla: los mismos datos, legibles sin color ni ratón. */
+/**
+ * Un gráfico con su etiqueta y la frase que lo resume. Va abierto, sin caja, sobre la página.
+ * Todo gráfico tiene su versión en tabla: los mismos datos, legibles sin color ni ratón.
+ */
 export function ChartCard({
-  title, subtitle, table, children, className,
+  title, subtitle, table, children, className = '',
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -19,25 +22,25 @@ export function ChartCard({
 }) {
   const [asTable, setAsTable] = useState(false);
   return (
-    <Card
-      title={title}
-      subtitle={subtitle}
-      className={className}
-      action={
-        table && (
+    <section className={`flex min-w-0 flex-col gap-4 ${className}`}>
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="label">{title}</h2>
+          {subtitle && <p className="mt-1.5 text-[17px] leading-snug font-semibold text-balance">{subtitle}</p>}
+        </div>
+        {table && (
           <IconButton
             label={asTable ? 'Ver gráfico' : 'Ver como tabla'}
             aria-pressed={asTable}
             onClick={() => setAsTable((v) => !v)}
-            className="-mr-2 -mt-2"
+            className="-mt-2 -mr-2"
           >
-            {asTable ? <ChartColumn size={18} /> : <TableIcon size={18} />}
+            {asTable ? <ChartColumn size={17} strokeWidth={1.6} /> : <TableIcon size={17} strokeWidth={1.6} />}
           </IconButton>
-        )
-      }
-    >
+        )}
+      </header>
       {asTable && table ? <DataTable data={table} /> : children}
-    </Card>
+    </section>
   );
 }
 
@@ -132,7 +135,7 @@ export function Legend({ items }: { items: { label: string; color: string; line?
           {it.line ? (
             <svg width="16" height="4" aria-hidden="true">
               <line
-                x1="1" y1="2" x2="15" y2="2" stroke={it.color} strokeWidth="2" strokeLinecap="round"
+                x1="1" y1="2" x2="15" y2="2" stroke={it.color} strokeWidth="1.25" strokeLinecap="round"
                 strokeDasharray={it.dashed ? '1 4' : undefined}
               />
             </svg>

@@ -51,39 +51,44 @@ export function ForecastChart({ history, projection, goal }: { history: Point[];
             onPointerMove={onMove} onPointerLeave={() => setHover(null)} onKeyDown={onKey} onBlur={() => setHover(null)}
             className="block touch-pan-y outline-none"
           >
+            {/* sin rejilla: solo la línea del cero y unas marcas discretas a la izquierda */}
             {ticks.map((t) => (
               <g key={t}>
-                <line x1={m.left} x2={width - m.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--line-strong)' : 'var(--grid)'} strokeWidth="1" />
-                <text x={m.left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize="11" fill="var(--ink-2)" className="tnum">
+                {t === 0 && <line x1={m.left} x2={width - m.right} y1={y(t)} y2={y(t)} stroke="var(--line-strong)" strokeWidth="1" />}
+                <text x={m.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="flow-caption" fill="var(--ink-3)">
                   {axisMoney(t, compact)}
                 </text>
               </g>
             ))}
             {all.map((p, i) =>
               i % every === 0 ? (
-                <text key={p.month} x={x(i)} y={height - 6} textAnchor={i === 0 ? 'start' : 'middle'} fontSize="11" fill="var(--ink-2)">
+                <text key={p.month} x={x(i)} y={height - 6} textAnchor={i === 0 ? 'start' : 'middle'} className="flow-caption" fill="var(--ink-2)">
                   {monthShort(p.month)}{p.month.endsWith('-01') || i === 0 ? ` ${p.month.slice(2, 4)}` : ''}
                 </text>
               ) : null,
             )}
             {goal !== null && (
               <g>
-                <line x1={m.left} x2={width - m.right} y1={y(goal)} y2={y(goal)} stroke="var(--ink-2)" strokeWidth="1" />
-                <text x={width - m.right} y={y(goal) - 6} textAnchor="end" fontSize="11" fontWeight="600" fill="var(--ink)" stroke="var(--surface)" strokeWidth="4" paintOrder="stroke">
+                <line x1={m.left} x2={width - m.right} y1={y(goal)} y2={y(goal)} stroke="var(--ink-3)" strokeWidth="1" />
+                <text x={width - m.right} y={y(goal) - 6} textAnchor="end" fontSize="11" fontWeight="600" fill="var(--ink)" stroke="var(--page)" strokeWidth="4" paintOrder="stroke">
                   Meta {money0(goal)}
                 </text>
               </g>
             )}
-            {proj.length > 1 && <path d={path(proj) ?? ''} fill="none" stroke="var(--ink)" strokeWidth="2" strokeDasharray="1 5" strokeLinecap="round" />}
-            {hist.length > 1 && <path d={path(hist) ?? ''} pathLength={1} className="draw" fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
+            {proj.length > 1 && <path d={path(proj) ?? ''} fill="none" stroke="var(--ink)" strokeWidth="1" strokeDasharray="1 4" strokeLinecap="round" />}
+            {hist.length > 1 && <path d={path(hist) ?? ''} pathLength={1} className="draw" fill="none" stroke="var(--ink)" strokeWidth="1.25" strokeLinejoin="round" strokeLinecap="round" />}
+            {/* una cuenta por cada mes ya vivido */}
+            {hist.slice(0, -1).map((h) => <circle key={h.i} cx={x(h.i)} cy={y(h.v)} r="2.4" fill="var(--ink)" stroke="var(--page)" strokeWidth="1.5" />)}
+            {proj.length > 1 && (
+              <circle cx={x(proj[proj.length - 1].i)} cy={y(proj[proj.length - 1].v)} r="4" fill="var(--page)" stroke="var(--ink)" strokeWidth="1.5" />
+            )}
             {goalReached >= 0 && goal !== null && (
-              <circle cx={x(goalReached)} cy={y(all[goalReached].total)} r="4" fill="var(--surface)" stroke="var(--ink)" strokeWidth="2" />
+              <circle cx={x(goalReached)} cy={y(all[goalReached].total)} r="4" fill="var(--page)" stroke="var(--ink)" strokeWidth="1.5" />
             )}
             {nowPoint && (
               <>
-                <circle cx={x(nowPoint.i)} cy={y(nowPoint.v)} r="6" fill="var(--surface)" />
-                <circle cx={x(nowPoint.i)} cy={y(nowPoint.v)} r="4" fill="var(--ink)" />
-                <text x={x(nowPoint.i)} y={y(nowPoint.v) - 12} textAnchor={nowPoint.i === 0 ? 'start' : 'middle'} fontSize="12" fontWeight="600" fill="var(--ink)" stroke="var(--surface)" strokeWidth="4" paintOrder="stroke" className="tnum">
+                <circle cx={x(nowPoint.i)} cy={y(nowPoint.v)} r="4.5" fill="var(--ink)" stroke="var(--page)" strokeWidth="2" />
+                <text x={x(nowPoint.i)} y={y(nowPoint.v) - 12} textAnchor={nowPoint.i === 0 ? 'start' : 'middle'} fontSize="12" fontWeight="600" fill="var(--ink)" stroke="var(--page)" strokeWidth="4" paintOrder="stroke" className="tnum">
                   Hoy {money0(nowPoint.v)}
                 </text>
               </>
@@ -91,7 +96,7 @@ export function ForecastChart({ history, projection, goal }: { history: Point[];
             {hover !== null && (
               <g pointerEvents="none">
                 <line x1={x(hover)} x2={x(hover)} y1={m.top} y2={height - m.bottom} stroke="var(--line-strong)" strokeWidth="1" />
-                <circle cx={x(hover)} cy={y(all[hover].total)} r="4" fill="var(--ink)" stroke="var(--surface)" strokeWidth="2" />
+                <circle cx={x(hover)} cy={y(all[hover].total)} r="4" fill="var(--ink)" stroke="var(--page)" strokeWidth="2" />
               </g>
             )}
           </svg>

@@ -102,3 +102,16 @@ describe('detectRecurring', () => {
     expect(r[0].amount).toBe(1299);
   });
 });
+
+describe('dayDetails', () => {
+  it('da cada día con sus pagos, el gasto neto y el color del grupo que más pesó', async () => {
+    const { dayDetails } = await import('./stats.ts');
+    const days = dayDetails(data, idx, '2026-11');
+    expect(days.length).toBe(30);
+    expect(days[0]).toMatchObject({ day: 1, spent: 70000, color: 3 }); // alquiler → Hogar
+    expect(days[0].items.map((i) => i.tx.merchant)).toEqual(['Alquiler']); // la nómina no es un pago
+    expect(days[3].items.length).toBe(1); // compra en Zara
+    expect(days[5]).toMatchObject({ spent: -2500, items: [] }); // la devolución resta, pero no es un punto
+    expect(days[6].color).toBe(0); // sin clasificar
+  });
+});

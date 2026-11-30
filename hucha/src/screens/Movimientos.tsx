@@ -1,12 +1,13 @@
-import { CircleHelp, Search, Smartphone, X } from 'lucide-react';
+import { Search, Smartphone, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { normalize } from '../../shared/text.ts';
 import type { Tx } from '../../shared/types.ts';
-import { Button, CatChip, EmptyState, MonthSwitcher, Swatch } from '../components/ui.tsx';
+import { Button, EmptyState, MonthSwitcher, Swatch } from '../components/ui.tsx';
 import { useApp } from '../lib/app.tsx';
 import { useData } from '../lib/data.tsx';
 import { monthOf } from '../lib/dates.ts';
 import { dayLabel, money, money0, moneySigned, monthName } from '../lib/format.ts';
+import { seriesVar } from '../lib/icons.ts';
 import { NONE_ID, groupOf, kindOf, type CatIndex } from '../lib/stats.ts';
 
 export function Movimientos() {
@@ -85,11 +86,11 @@ export function Movimientos() {
       <div className="flex flex-col gap-3">
         <label className="relative block">
           <span className="sr-only">Buscar movimientos</span>
-          <Search size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+          <Search size={17} strokeWidth={1.7} className="pointer-events-none absolute top-1/2 left-0.5 -translate-y-1/2 text-ink-3" aria-hidden="true" />
           <input
             id="tx-search" type="search" value={query} placeholder="Buscar en todos los meses"
             onChange={(e) => setFilter({ ...filter, query: e.target.value })}
-            className="h-11 w-full rounded-ctl border border-transparent bg-surface pr-3 pl-10 placeholder:text-ink-3 focus:border-ink focus:outline-none"
+            className="h-11 w-full border-b border-line bg-transparent pr-2 pl-8 placeholder:text-ink-3 focus:border-ink focus:outline-none"
           />
         </label>
 
@@ -139,16 +140,18 @@ export function Movimientos() {
           {searching || hasFilter ? 'Prueba con otra palabra o quita el filtro.' : 'Añade uno a mano o importa el extracto de tu banco desde Ajustes.'}
         </EmptyState>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
           {days.map(([date, items]) => {
             const spent = items.reduce((a, t) => a + (kindOf(idx, t) === 'expense' ? -t.amount : 0), 0);
             return (
               <section key={date} aria-label={dayLabel(date)}>
-                <header className="flex items-baseline justify-between px-1 pb-1.5">
-                  <h2 className="label">{dayLabel(date)}{searching ? ` ${date.slice(0, 4)}` : ''}</h2>
-                  {spent > 0 && <span className="label tnum">{money(spent)}</span>}
+                {/* el día y su total, unidos por un hilo */}
+                <header className="flex items-center gap-3 pb-0.5">
+                  <h2 className="label shrink-0">{dayLabel(date)}{searching ? ` ${date.slice(0, 4)}` : ''}</h2>
+                  <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                  {spent > 0 && <span className="label tnum shrink-0">{money(spent)}</span>}
                 </header>
-                <ul className="card divide-y divide-line overflow-hidden">
+                <ul className="divide-y divide-line">
                   {items.map((t) => <TxRow key={t.id} t={t} idx={idx} onOpen={() => openTx(t)} />)}
                 </ul>
               </section>
@@ -165,8 +168,8 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   return (
     <button
       type="button" onClick={onClick} aria-pressed={on}
-      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-medium whitespace-nowrap transition-colors ${
-        on ? 'bg-inverse text-on-inverse' : 'bg-surface text-ink hover:bg-line'
+      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-medium whitespace-nowrap transition-colors ${
+        on ? 'border-inverse bg-inverse text-on-inverse' : 'border-line text-ink hover:border-ink-3'
       }`}
     >
       {children}
@@ -174,22 +177,29 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
+/**
+ * Un movimiento en una línea. La marca de la izquierda es el mismo punto que en los dibujos:
+ * relleno y del color de su grupo si es un gasto (más grande cuanto mayor), anillo hueco si es
+ * dinero que entra, y de trazo discontinuo si aún no tiene categoría.
+ */
 export function TxRow({ t, idx, onOpen }: { t: Tx; idx: CatIndex; onOpen: () => void }) {
   const cat = t.categoryId ? idx.byId.get(t.categoryId) : undefined;
   const group = groupOf(idx, t.categoryId);
   const kind = kindOf(idx, t);
+  const size = Math.round(7 + 11 * Math.min(1, Math.sqrt(Math.abs(t.amount) / 30000)));
+  const mark = !cat
+    ? { border: '1.5px dashed var(--ink-3)' }
+    : kind === 'expense'
+      ? { background: seriesVar(group?.color ?? 0) }
+      : { border: `1.5px solid var(${kind === 'income' ? '--ink' : '--ink-3'})` };
   return (
     <li>
-      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-well">
-        {cat ? (
-          <CatChip icon={cat.icon} color={group?.color ?? 0} />
-        ) : (
-          <span className="inline-grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-line-strong text-ink-3" aria-hidden="true">
-            <CircleHelp size={18} />
-          </span>
-        )}
+      <button type="button" onClick={onOpen} className="group flex w-full items-center gap-3 py-3 text-left">
+        <span className="grid w-6 shrink-0 place-items-center" aria-hidden="true">
+          <span className="rounded-full transition-transform group-hover:scale-125" style={{ width: size, height: size, ...mark }} />
+        </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px] font-medium">{t.merchant}</span>
+          <span className="truncate text-[15px] font-medium group-hover:underline group-hover:underline-offset-2">{t.merchant}</span>
           <span className="flex items-center gap-1.5 truncate text-[12.5px] text-ink-2">
             {cat ? cat.name : <span className="font-medium text-warn-ink">Sin clasificar</span>}
             {t.time && <span aria-hidden="true">· {t.time}</span>}
