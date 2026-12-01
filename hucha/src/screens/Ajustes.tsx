@@ -9,11 +9,13 @@ import { dayShort, money, money0, monthLabel } from '../lib/format.ts';
 import { parseStatement, type ParsedFile } from '../lib/importers.ts';
 import { clearDemo, dryRun, ensureSeed, exportAll, importBackup, importTxs, type DryRunLine, type ImportResult } from '../lib/store.ts';
 import { shortcutUrl, widgetProgram } from '../lib/setup.ts';
-import { ApiError, authed, connect, disconnect, getSyncConfig, probeServer, syncNow, useSyncStatus } from '../lib/sync.ts';
+import { ApiError, authed, connect, disconnect, getSyncConfig, probeServer, resetPassword, syncNow, useSyncStatus } from '../lib/sync.ts';
 import { applyTheme, readTheme, type Theme } from '../lib/theme.ts';
 
 export function Ajustes() {
   const { go } = useApp();
+  const status = useSyncStatus();
+  const connected = Boolean(getSyncConfig()) && status.state !== 'off';
   return (
     <div className="flex flex-col gap-5">
       <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em]">Ajustes</h1>
@@ -30,14 +32,19 @@ export function Ajustes() {
         <ChevronRight size={18} className="text-ink-3" aria-hidden="true" />
       </button>
 
+      {/* En el móvil va todo en una columna y en este orden: contraseña, Apple Pay y widget, importar, datos, tema.
+          En pantallas grandes son dos columnas: a la izquierda los datos, a la derecha la conexión. */}
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-5">
-          <ImportCard />
-          <DataCard />
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
+          <div className="order-3 min-w-0 lg:order-none"><ImportCard /></div>
+          <div className="order-4 min-w-0 lg:order-none"><DataCard /></div>
         </div>
-        <div className="flex min-w-0 flex-col gap-5">
-          <SyncCard />
-          {!IS_PREVIEW && <ThemeCard />}
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
+          <div className="order-1 min-w-0 lg:order-none"><SyncCard /></div>
+          {!IS_PREVIEW && (
+            <div className="order-2 flex min-w-0 flex-col gap-5 lg:order-none">{connected ? <ApplePayCard /> : <LockedSetup />}</div>
+          )}
+          {!IS_PREVIEW && <div className="order-5 min-w-0 lg:order-none"><ThemeCard /></div>}
         </div>
       </div>
       <p className="label text-center">Hucha {APP_VERSION}</p>
@@ -266,12 +273,31 @@ function SyncCard() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [canReset, setCanReset] = useState(false);
+  const [code, setCode] = useState('');
+  const [fresh, setFresh] = useState('');
+  const [forgot, setForgot] = useState(false);
   const connected = Boolean(getSyncConfig()) && status.state !== 'off';
 
   const probe = async (base: string) => {
     setServer('checking');
     const r = await probeServer(base);
+    setCanReset(Boolean(r?.reset));
     setServer(r ? (r.claimed ? 'claimed' : 'new') : 'none');
+  };
+  // contraseña olvidada: con la frase que el dueño guardó en su Cloudflare se pone una nueva
+  const reset = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await resetPassword(url.trim(), code, fresh);
+      setCode('');
+      setFresh('');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudo conectar.');
+    } finally {
+      setBusy(false);
+    }
   };
   useEffect(() => {
     if (!IS_PREVIEW && !connected) void probe('');
@@ -304,8 +330,12 @@ function SyncCard() {
   if (!connected) {
     return (
       <Card
-        title="Conectar tus dispositivos"
-        subtitle="Con la sincronización activa ves lo mismo en el iPhone y en el ordenador, y Apple Pay puede apuntar los pagos por ti."
+        title={server === 'new' ? 'Primero: crea tu contraseña' : server === 'claimed' ? 'Primero: entra con tu contraseña' : 'Conectar tus dispositivos'}
+        subtitle={server === 'new'
+          ? 'Invéntate una contraseña ahora. Es solo de tu Hucha: no es la de Apple, ni la del banco, ni la de Cloudflare. Protege tus datos y es el paso previo a todo lo demás: Apple Pay, el widget y ver lo mismo en el ordenador.'
+          : server === 'claimed'
+            ? 'Escribe la contraseña de tu Hucha: la que te inventaste la primera vez que hiciste este paso, en este o en otro dispositivo. No es la de Apple ni la del banco. Al entrar aparecen aquí debajo los pasos de Apple Pay y del widget.'
+            : 'Con la sincronización activa ves lo mismo en el iPhone y en el ordenador, y Apple Pay puede apuntar los pagos por ti.'}
       >
         {status.error && <p role="alert" className="rounded-ctl bg-warn-wash px-3 py-2.5 text-[13.5px] text-warn-ink">{status.error}</p>}
         {server === 'checking' && <p className="text-[14px] text-ink-2">Buscando el servidor…</p>}
@@ -327,9 +357,9 @@ function SyncCard() {
         {(server === 'new' || server === 'claimed') && (
           <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
             <Field
-              label={server === 'new' ? 'Crea tu contraseña' : 'Contraseña'}
+              label={server === 'new' ? 'Contraseña nueva' : 'Contraseña'}
               hint={server === 'new'
-                ? 'Es la llave de tus datos: la usarás una vez en cada dispositivo. Mínimo 10 caracteres. No hay forma de recuperarla, apúntala.'
+                ? 'Mínimo 10 caracteres. Apúntala: te la pedirá una vez en cada dispositivo (iPhone, ordenador).'
                 : undefined}
             >
               {(id) => (
@@ -343,6 +373,33 @@ function SyncCard() {
             <Button variant="primary" disabled={busy || password.length < (server === 'new' ? 10 : 1)} onClick={submit}>
               <KeyRound size={17} aria-hidden="true" /> {server === 'new' ? 'Crear y conectar' : 'Conectar'}
             </Button>
+            {server === 'claimed' && (
+              <details className="text-[13.5px] leading-snug text-ink-2" onToggle={(e) => setForgot(e.currentTarget.open)}>
+                <summary className="cursor-pointer font-medium text-ink underline underline-offset-2">No recuerdo la contraseña</summary>
+                {/* los campos solo existen con el bloque abierto: así el llavero del iPhone no rellena nada a escondidas */}
+                {forgot && <div className="mt-3 flex flex-col gap-3">
+                  <p>
+                    No se puede recuperar, pero puedes poner una nueva demostrando que el servidor es tuyo. Tus movimientos no se pierden.
+                  </p>
+                  <ol className="flex list-decimal flex-col gap-1.5 pl-5">
+                    <li>Entra en <strong className="text-ink">dash.cloudflare.com</strong> → Workers &amp; Pages → <strong className="text-ink">hucha</strong> → Settings → Variables and Secrets → Add.</li>
+                    <li>Tipo <strong className="text-ink">Secret</strong>, nombre <code className="rounded-[6px] bg-well px-1.5 py-0.5 font-mono text-[12.5px] text-ink select-all">RESET_CODE</code> y, de valor, una frase que te inventes de 12 caracteres o más. Guarda (Deploy).</li>
+                    <li>Vuelve aquí y escribe esa frase y tu contraseña nueva.</li>
+                  </ol>
+                  <p className={canReset ? 'font-medium text-good-ink' : ''}>
+                    {canReset ? 'Ya veo la frase en tu Cloudflare: puedes seguir.' : 'Todavía no veo la frase en tu Cloudflare. Tras guardarla, espera un minuto y vuelve a abrir esta pantalla.'}
+                  </p>
+                  <Field label="La frase que guardaste en Cloudflare">
+                    {(id) => <input id={id} type="password" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" className={inputClass} />}
+                  </Field>
+                  <Field label="Contraseña nueva" hint="Mínimo 10 caracteres. Apúntala.">
+                    {(id) => <input id={id} type="password" value={fresh} onChange={(e) => setFresh(e.target.value)} autoComplete="new-password" className={inputClass} />}
+                  </Field>
+                  <Button disabled={busy || code.length < 12 || fresh.length < 10} onClick={reset}>Poner la contraseña nueva</Button>
+                  <p>Los otros dispositivos tendrán que volver a entrar con la nueva. Después puedes borrar la frase de Cloudflare.</p>
+                </div>}
+              </details>
+            )}
           </form>
         )}
       </Card>
@@ -372,7 +429,6 @@ function SyncCard() {
         </div>
         <Devices />
       </Card>
-      <ApplePayCard />
     </>
   );
 }
@@ -405,6 +461,28 @@ function Devices() {
         ))}
       </ul>
     </div>
+  );
+}
+
+const SHORTCUT_TITLE = 'Apple Pay: que cada pago se apunte solo';
+const SHORTCUT_WHAT =
+  '«Atajos» es una app de Apple que ya viene en tu iPhone. Aquí le enseñas una sola cosa: «cuando pague con Apple Pay, díselo a Hucha». Se prepara una vez, en unos 5 minutos, y desde entonces cada pago que hagas acercando el móvil aparece aquí solo, con su tienda y su categoría.';
+const WIDGET_TITLE = 'Widget en la pantalla de inicio';
+const WIDGET_WHAT =
+  'Un recuadro en la pantalla de inicio del iPhone con lo que llevas gastado este mes, sin abrir la app. iOS no deja que una app instalada desde Safari tenga widget propio, así que no lo verás como «Hucha» en la lista de widgets: se pone con Scriptable, una app gratuita, y un programa que aquí te doy ya preparado.';
+
+/** Antes de poner la contraseña: las dos guías se anuncian, para que se vea a dónde lleva ese primer paso. */
+function LockedSetup() {
+  const note = (
+    <p className="rounded-ctl border border-dashed border-line-strong p-3.5 text-[13.5px] leading-snug text-ink-2">
+      <strong className="text-ink">Antes haz el paso de arriba</strong> (tu contraseña). En cuanto entres, aquí aparecen los pasos, con todo listo para copiar.
+    </p>
+  );
+  return (
+    <>
+      <Card title={SHORTCUT_TITLE} subtitle={SHORTCUT_WHAT}>{note}</Card>
+      <Card title={WIDGET_TITLE} subtitle={WIDGET_WHAT}>{note}</Card>
+    </>
   );
 }
 
@@ -484,13 +562,34 @@ function KeyList({ keys, scope }: { keys: Keys; scope: 'ingest' | 'read' }) {
 const B = ({ children }: { children: React.ReactNode }) => <strong className="font-semibold text-ink">{children}</strong>;
 const K = ({ children }: { children: React.ReactNode }) => <code className="rounded-[6px] bg-well px-1.5 py-0.5 font-mono text-[12.5px] select-all">{children}</code>;
 
+/** Una guía ya montada se recoge sola: queda su estado y un botón para volver a ver los pasos. */
+function useSteps(keys: Keys, scope: 'ingest' | 'read') {
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const works = keys.tokens.some((t) => t.scope === scope && t.lastUsedAt);
+  const fresh = keys.fresh?.scope === scope;
+  const open = choice ?? (!works || fresh);
+  const toggle = works ? (
+    <button type="button" onClick={() => setChoice(!open)} className="self-start text-[13px] font-semibold underline underline-offset-2">
+      {open ? 'Ocultar los pasos' : 'Ver los pasos otra vez'}
+    </button>
+  ) : null;
+  return { open, toggle };
+}
+
 function ShortcutCard({ keys }: { keys: Keys }) {
   const fresh = keys.fresh?.scope === 'ingest' ? keys.fresh.token : null;
+  const steps = useSteps(keys, 'ingest');
+  if (!steps.open) {
+    return (
+      <Card title={SHORTCUT_TITLE} subtitle="Ya está montado: los pagos que haces acercando el iPhone se apuntan solos.">
+        <KeyList keys={keys} scope="ingest" />
+        {steps.toggle}
+      </Card>
+    );
+  }
   return (
-    <Card
-      title="Apple Pay: que cada pago se apunte solo"
-      subtitle="Se monta una vez en la app Atajos del iPhone (unos 5 minutos). Desde entonces, cada pago que hagas acercando el móvil entra aquí con su comercio y su categoría."
-    >
+    <Card title={SHORTCUT_TITLE} subtitle={SHORTCUT_WHAT}>
+      {steps.toggle}
       <ol className="flex flex-col gap-4">
         <Step n={1}>
           <p><B>Crea tu dirección.</B> Lleva una clave dentro que solo sirve para apuntar pagos: no deja ver tus datos.</p>
@@ -506,21 +605,21 @@ function ShortcutCard({ keys }: { keys: Keys }) {
           )}
         </Step>
         <Step n={2}>
-          <p>Abre la app <B>Atajos</B> → abajo, <B>Automatización</B> → <B>+</B> → busca <B>Transacción</B> (en iOS recientes puede llamarse <B>Cartera</B>).</p>
+          <p>Abre la app <B>Atajos</B> (búscala deslizando hacia abajo en la pantalla de inicio). Abajo toca <B>Automatización</B>, luego <B>+</B>, y en la lista elige <B>Transacción</B> (en iOS recientes puede llamarse <B>Cartera</B>).</p>
         </Step>
         <Step n={3}>
-          <p>Elige tu tarjeta de Trade Republic, marca <B>Ejecutar inmediatamente</B> → <B>Siguiente</B> → <B>Nueva automatización en blanco</B>.</p>
+          <p>Marca tu tarjeta de Trade Republic y <B>Ejecutar inmediatamente</B> (así no te pregunta cada vez). Toca <B>Siguiente</B> y luego <B>Nueva automatización en blanco</B>.</p>
         </Step>
         <Step n={4}>
-          <p>Busca la acción <B>Obtener contenido de URL</B> y añádela. Donde pone «URL», pega la dirección del paso 1.</p>
+          <p>En el buscador de abajo escribe <B>Obtener contenido de URL</B> y tócala para añadirla. Donde pone «URL» en azul, toca y pega la dirección del paso 1.</p>
         </Step>
         <Step n={5}>
-          <p>Toca la flecha <B>›</B> de esa acción para abrirla y pon:</p>
+          <p>Ahora le dices qué dos datos mandar: <B>cuánto</B> y <B>dónde</B>. Toca la flecha <B>›</B> de esa acción para desplegarla y pon, tal cual:</p>
           <ul className="flex list-disc flex-col gap-1.5 pl-5">
             <li><B>Método</B>: POST.</li>
             <li><B>Cuerpo de la solicitud</B>: JSON.</li>
-            <li><B>Añadir nuevo campo</B> → Texto. En «Clave» escribe <K>amount</K>. En «Texto» toca <B>Entrada del atajo</B> y elige <B>Importe</B>.</li>
-            <li>Otro campo de Texto: <K>merchant</K> → <B>Entrada del atajo</B> → <B>Comercio</B>.</li>
+            <li><B>Añadir nuevo campo</B> → Texto. En «Clave» escribe <K>amount</K> (en minúsculas). En «Texto» toca <B>Entrada del atajo</B> y elige <B>Importe</B>: es el cuánto.</li>
+            <li>Otra vez <B>Añadir nuevo campo</B> → Texto. En «Clave» escribe <K>merchant</K>. En «Texto», <B>Entrada del atajo</B> → <B>Comercio</B>: es el dónde.</li>
           </ul>
         </Step>
         <Step n={6}>
@@ -538,11 +637,18 @@ function ShortcutCard({ keys }: { keys: Keys }) {
 function WidgetCard({ keys }: { keys: Keys }) {
   const fresh = keys.fresh?.scope === 'read' ? keys.fresh.token : null;
   const program = fresh ? widgetProgram(keys.base, fresh) : '';
+  const steps = useSteps(keys, 'read');
+  if (!steps.open) {
+    return (
+      <Card title={WIDGET_TITLE} subtitle="Ya está puesto: el widget pide el resumen del mes por su cuenta.">
+        <KeyList keys={keys} scope="read" />
+        {steps.toggle}
+      </Card>
+    );
+  }
   return (
-    <Card
-      title="Widget en la pantalla de inicio"
-      subtitle="iOS no deja que una app instalada desde Safari tenga widget propio, así que no lo verás como «Hucha» en la lista de widgets. Se pone con Scriptable, una app gratuita que dibuja el widget con un programa que aquí te doy ya preparado."
-    >
+    <Card title={WIDGET_TITLE} subtitle={WIDGET_WHAT}>
+      {steps.toggle}
       <ol className="flex flex-col gap-4">
         <Step n={1}>
           <p>Instala <B>Scriptable</B> desde el App Store (gratis).</p>

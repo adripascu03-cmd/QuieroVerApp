@@ -99,17 +99,29 @@ export async function api<T>(base: string, path: string, opts: { method?: string
 }
 
 /** ¿Hay un servidor de Hucha en esa dirección? ¿Tiene ya contraseña? */
-export async function probeServer(url: string): Promise<{ claimed: boolean } | null> {
+export async function probeServer(url: string): Promise<{ claimed: boolean; reset: boolean } | null> {
   try {
-    const r = await api<{ ok: boolean; claimed: boolean }>(url, '/status');
-    return r.ok ? { claimed: r.claimed } : null;
+    const r = await api<{ ok: boolean; claimed: boolean; reset?: boolean }>(url, '/status');
+    return r.ok ? { claimed: r.claimed, reset: Boolean(r.reset) } : null;
   } catch {
     return null;
   }
 }
 
+const deviceName = () => (/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Windows/.test(navigator.userAgent) ? 'PC' : 'Navegador');
+
+/** Contraseña olvidada: con la frase guardada en Cloudflare se pone una nueva y este dispositivo queda dentro. */
+export async function resetPassword(url: string, code: string, password: string): Promise<void> {
+  const r = await api<{ token: string }>(url, '/reset', { body: { code, password, device: deviceName() } });
+  config = { url, token: r.token };
+  writeLocal(CONFIG_KEY, config);
+  writeLocal(REV_KEY, 0);
+  setStatus({ state: 'idle', error: null });
+  await syncNow();
+}
+
 export async function connect(url: string, password: string, create: boolean): Promise<void> {
-  const device = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Windows/.test(navigator.userAgent) ? 'PC' : 'Navegador';
+  const device = deviceName();
   const r = await api<{ token: string }>(url, create ? '/setup' : '/login', { body: { password, device } });
   config = { url, token: r.token };
   writeLocal(CONFIG_KEY, config);

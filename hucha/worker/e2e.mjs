@@ -165,6 +165,30 @@ r = await call('/sync?since=0', { token: phone });
 assert.equal(r.status, 401);
 step('una clave anulada deja de funcionar');
 
+// contraseña olvidada: solo quien puede guardar una frase secreta en el Cloudflare del servidor pone otra
+const RESET = process.env.RESET_CODE ?? 'frase-de-prueba-para-reset';
+r = await call('/status');
+if (r.data.reset) {
+  r = await call('/reset', { body: { code: 'otra-frase-que-no-es-la-buena', password: 'contraseña-nueva-1' } });
+  assert.equal(r.status, 401);
+  r = await call('/reset', { body: { code: RESET, password: 'corta' } });
+  assert.equal(r.status, 400);
+  r = await call('/reset', { body: { code: RESET, password: 'contraseña-nueva-1' } });
+  assert.equal(r.status, 200);
+  const renewed = r.data.token;
+  assert.equal((await call('/sync?since=0', { token: app })).status, 401, 'los dispositivos que estaban dentro tienen que volver a entrar');
+  r = await call('/sync?since=0', { token: renewed });
+  assert.ok(r.data.docs.length > 0, 'los datos siguen ahí');
+  assert.equal((await call('/login', { body: { password } })).status, 401, 'la contraseña vieja deja de valer');
+  assert.equal((await call('/login', { body: { password: 'contraseña-nueva-1' } })).status, 200);
+  assert.equal((await call('/summary', { token: widget })).status, 200, 'el widget sigue funcionando');
+  step('con la frase guardada en Cloudflare se pone una contraseña nueva sin perder nada');
+} else {
+  r = await call('/reset', { body: { code: 'una-frase-cualquiera-larga', password: 'contraseña-nueva-1' } });
+  assert.equal(r.status, 403);
+  step('sin frase guardada en Cloudflare, nadie puede cambiar la contraseña');
+}
+
 // freno a los intentos de adivinar la contraseña
 let blocked = false;
 for (let i = 0; i < 12; i++) {

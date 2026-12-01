@@ -18,7 +18,7 @@ Escrito en diciembre de 2026. Lo que se dice aquí de Trade Republic y de iOS pu
 
 - **No está cifrada de extremo a extremo.** Quien tenga la contraseña de la app, o entre en tu cuenta de Cloudflare, puede leer los movimientos. Por eso las dos cosas de abajo importan.
 - **No pide Face ID al abrirse.** La barrera es el bloqueo del propio iPhone.
-- **Las sesiones no caducan solas.** Si pierdes un dispositivo, entra desde otro y ciérrale la sesión en **Ajustes → Sincronización → Dispositivos con la sesión abierta**. La contraseña de la app no se puede cambiar desde la app todavía.
+- **Las sesiones no caducan solas.** Si pierdes un dispositivo, entra desde otro y ciérrale la sesión en **Ajustes → Sincronización → Dispositivos con la sesión abierta**. La contraseña no se puede recuperar, pero sí cambiar si la olvidas: en la pantalla de entrada, «No recuerdo la contraseña» explica cómo (hay que guardar una frase secreta en tu Cloudflare, que es la prueba de que el servidor es tuyo).
 
 ## Qué te recomiendo hacer
 

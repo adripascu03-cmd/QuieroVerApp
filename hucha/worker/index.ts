@@ -11,7 +11,15 @@ import { NONE_ID, groupOf, indexCategories, kindOf, spendingPace, summarizeMonth
 interface Env {
   DB: D1Database;
   ASSETS?: Fetcher;
+  /**
+   * Frase que el dueño guarda como secreto en su Cloudflare cuando ha olvidado la contraseña.
+   * Quien la sabe demuestra que el servidor es suyo y puede poner una contraseña nueva.
+   */
+  RESET_CODE?: string;
 }
+
+/** La frase tiene que ser larga: es, mientras exista, una segunda llave. */
+const RESET_MIN = 12;
 
 type Scope = 'full' | 'ingest' | 'read';
 
@@ -261,7 +269,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   await ensureSchema(env);
 
   if (path === '/status' && method === 'GET') {
-    return json({ ok: true, app: 'hucha', claimed: (await getMeta(env, 'auth')) !== null });
+    return json({ ok: true, app: 'hucha', claimed: (await getMeta(env, 'auth')) !== null, reset: (env.RESET_CODE ?? '').length >= RESET_MIN });
   }
 
   const body = async <T,>(): Promise<T | null> => {
@@ -298,6 +306,26 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
       return fail(401, 'Contraseña incorrecta.');
     }
     return json({ ok: true, token: await issueToken(env, 'full', b?.device ?? 'Dispositivo') });
+  }
+
+  // contraseña olvidada: no se puede recuperar, pero el dueño del servidor puede poner otra
+  if (path === '/reset' && method === 'POST') {
+    const b = await body<{ code?: string; password?: string; device?: string }>();
+    const code = env.RESET_CODE ?? '';
+    if (code.length < RESET_MIN) return fail(403, 'Todavía no veo la frase en tu Cloudflare (o tiene menos de 12 caracteres).');
+    if (await tooManyAttempts(env)) return fail(429, 'Demasiados intentos. Espera un cuarto de hora.');
+    if (!safeEqual(await sha256(b?.code ?? ''), await sha256(code))) {
+      await env.DB.prepare('INSERT INTO attempts (at) VALUES (?)').bind(Date.now()).run();
+      return fail(401, 'Esa frase no coincide con la que guardaste en Cloudflare.');
+    }
+    if (!b?.password || b.password.length < 10) return fail(400, 'La contraseña necesita al menos 10 caracteres.');
+    if (b.password.length > 200) return fail(400, 'La contraseña es demasiado larga.');
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const record = JSON.stringify({ salt: b64(salt), hash: await hashPassword(b.password, salt) });
+    await env.DB.prepare(`INSERT INTO meta (key, value) VALUES ('auth', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(record).run();
+    // los dispositivos que estaban dentro tienen que volver a entrar; el atajo y el widget siguen como estaban
+    await env.DB.prepare(`DELETE FROM tokens WHERE scope = 'full'`).run();
+    return json({ ok: true, token: await issueToken(env, 'full', b.device ?? 'Dispositivo') });
   }
 
   const who = await authenticate(req, env, url);
