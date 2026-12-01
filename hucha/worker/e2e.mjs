@@ -98,6 +98,11 @@ assert.equal(r.data.category, null);
 r = await call('/ingest', { token: pay, body: { merchant: 'Sin importe' } });
 assert.equal(r.status, 400);
 r = await call(`/ingest?amount=${encodeURIComponent('5,00 €')}&merchant=Bar%20Pepe&key=${pay}`);
+// así llama el atajo tal como lo explica la app: la clave en la dirección, sin cabeceras, y el pago en JSON
+const viaUrl = await call(`/ingest?key=${pay}`, { body: { amount: '5,00 €', merchant: 'Bar Pepe' } });
+assert.equal(viaUrl.status, 200);
+assert.equal(viaUrl.data.duplicate, true, 'es el mismo pago de la línea anterior: no se apunta dos veces');
+assert.equal((await call('/ingest?key=hk_pago_inventada', { body: { amount: '1,00', merchant: 'x' } })).status, 401);
 assert.equal(r.data.category, 'Cafés y bares');
 step('reglas propias, errores claros y llamada por dirección');
 

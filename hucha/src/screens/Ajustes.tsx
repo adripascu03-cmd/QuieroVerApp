@@ -8,6 +8,7 @@ import { loadDemo } from '../lib/demo.ts';
 import { dayShort, money, money0, monthLabel } from '../lib/format.ts';
 import { parseStatement, type ParsedFile } from '../lib/importers.ts';
 import { clearDemo, dryRun, ensureSeed, exportAll, importBackup, importTxs, type DryRunLine, type ImportResult } from '../lib/store.ts';
+import { shortcutUrl, widgetProgram } from '../lib/setup.ts';
 import { ApiError, authed, connect, disconnect, getSyncConfig, probeServer, syncNow, useSyncStatus } from '../lib/sync.ts';
 import { applyTheme, readTheme, type Theme } from '../lib/theme.ts';
 
@@ -407,20 +408,20 @@ function Devices() {
   );
 }
 
-function ApplePayCard() {
+/** Las claves del atajo y del widget: se crean, se muestran una vez y se anulan desde aquí. */
+function useKeys() {
   const [tokens, setTokens] = useState<TokenInfo[]>([]);
   const [fresh, setFresh] = useState<{ scope: 'ingest' | 'read'; token: string } | null>(null);
   const [copied, setCopied] = useState('');
   const base = (getSyncConfig()?.url || window.location.origin).replace(/\/$/, '');
-
   const load = () => authed<{ tokens: TokenInfo[] }>('/tokens').then((r) => setTokens(r.tokens)).catch(() => undefined);
   useEffect(() => { void load(); }, []);
-
   const create = async (scope: 'ingest' | 'read') => {
     const r = await authed<{ token: string }>('/tokens', { body: { scope, label: scope === 'ingest' ? 'Atajo de Apple Pay' : 'Widget' } });
     setFresh({ scope, token: r.token });
     void load();
   };
+  const revoke = async (id: string) => { await authed(`/tokens/${id}`, { method: 'DELETE' }); void load(); };
   const copy = async (text: string, what: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -430,56 +431,154 @@ function ApplePayCard() {
       /* si el portapapeles no está disponible, el texto queda a la vista para copiarlo a mano */
     }
   };
-  const others = tokens.filter((t) => t.scope !== 'full');
+  return { tokens, fresh, copied, base, create, revoke, copy };
+}
 
+type Keys = ReturnType<typeof useKeys>;
+
+function ApplePayCard() {
+  const keys = useKeys();
+  return (
+    <>
+      <ShortcutCard keys={keys} />
+      <WidgetCard keys={keys} />
+    </>
+  );
+}
+
+/** Un paso numerado de una guía: el número en un anillo y el texto al lado. */
+function Step({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className="tnum mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-ink text-[12px] font-semibold" aria-hidden="true">{n}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 text-[14px] leading-snug">{children}</div>
+    </li>
+  );
+}
+
+/** Las claves ya creadas de un tipo, con su último uso: sirve para saber si el atajo o el widget están llamando. */
+function KeyList({ keys, scope }: { keys: Keys; scope: 'ingest' | 'read' }) {
+  const mine = keys.tokens.filter((t) => t.scope === scope);
+  if (mine.length === 0) return null;
+  return (
+    <ul className="flex flex-col divide-y divide-line border-t border-dashed border-line-strong pt-1 text-[13.5px]">
+      {mine.map((t) => (
+        <li key={t.id} className="flex items-center gap-2 py-1.5">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{t.label}</span>
+            <span className={`block ${t.lastUsedAt ? 'text-good-ink' : 'text-ink-2'}`}>
+              {t.lastUsedAt
+                ? `Funciona: usada por última vez el ${new Date(t.lastUsedAt).toLocaleDateString('es-ES')}`
+                : scope === 'ingest' ? 'Aún no ha llegado ningún pago con esta clave' : 'El widget aún no ha pedido datos con esta clave'}
+            </span>
+          </span>
+          <IconButton label={`Anular la clave ${t.label}`} onClick={() => void keys.revoke(t.id)}>
+            <Trash2 size={16} />
+          </IconButton>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const B = ({ children }: { children: React.ReactNode }) => <strong className="font-semibold text-ink">{children}</strong>;
+const K = ({ children }: { children: React.ReactNode }) => <code className="rounded-[6px] bg-well px-1.5 py-0.5 font-mono text-[12.5px] select-all">{children}</code>;
+
+function ShortcutCard({ keys }: { keys: Keys }) {
+  const fresh = keys.fresh?.scope === 'ingest' ? keys.fresh.token : null;
   return (
     <Card
-      title="Apple Pay y widget"
-      subtitle="Cada pago que hagas acercando el iPhone se apunta solo, con su comercio y su categoría."
+      title="Apple Pay: que cada pago se apunte solo"
+      subtitle="Se monta una vez en la app Atajos del iPhone (unos 5 minutos). Desde entonces, cada pago que hagas acercando el móvil entra aquí con su comercio y su categoría."
     >
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="primary" onClick={() => void create('ingest')}>
-          <Smartphone size={15} aria-hidden="true" /> Crear clave para el atajo
-        </Button>
-        <Button size="sm" onClick={() => void create('read')}>Crear clave para el widget</Button>
-      </div>
+      <ol className="flex flex-col gap-4">
+        <Step n={1}>
+          <p><B>Crea tu dirección.</B> Lleva una clave dentro que solo sirve para apuntar pagos: no deja ver tus datos.</p>
+          {fresh ? (
+            <>
+              <CopyRow label="Dirección" value={shortcutUrl(keys.base, fresh)} copied={keys.copied} onCopy={keys.copy} />
+              <p className="text-[13px] text-ink-2">Cópiala ahora: no se vuelve a mostrar. Si la pierdes, crea otra.</p>
+            </>
+          ) : (
+            <Button size="sm" variant="primary" className="self-start" onClick={() => void keys.create('ingest')}>
+              <Smartphone size={15} aria-hidden="true" /> Crear mi dirección
+            </Button>
+          )}
+        </Step>
+        <Step n={2}>
+          <p>Abre la app <B>Atajos</B> → abajo, <B>Automatización</B> → <B>+</B> → busca <B>Transacción</B> (en iOS recientes puede llamarse <B>Cartera</B>).</p>
+        </Step>
+        <Step n={3}>
+          <p>Elige tu tarjeta de Trade Republic, marca <B>Ejecutar inmediatamente</B> → <B>Siguiente</B> → <B>Nueva automatización en blanco</B>.</p>
+        </Step>
+        <Step n={4}>
+          <p>Busca la acción <B>Obtener contenido de URL</B> y añádela. Donde pone «URL», pega la dirección del paso 1.</p>
+        </Step>
+        <Step n={5}>
+          <p>Toca la flecha <B>›</B> de esa acción para abrirla y pon:</p>
+          <ul className="flex list-disc flex-col gap-1.5 pl-5">
+            <li><B>Método</B>: POST.</li>
+            <li><B>Cuerpo de la solicitud</B>: JSON.</li>
+            <li><B>Añadir nuevo campo</B> → Texto. En «Clave» escribe <K>amount</K>. En «Texto» toca <B>Entrada del atajo</B> y elige <B>Importe</B>.</li>
+            <li>Otro campo de Texto: <K>merchant</K> → <B>Entrada del atajo</B> → <B>Comercio</B>.</li>
+          </ul>
+        </Step>
+        <Step n={6}>
+          <p>Pulsa <B>OK</B>. Haz un pago pequeño con el iPhone y abre Hucha: debe salir en Movimientos con la marca «Apple Pay», y aquí abajo dirá «Funciona».</p>
+        </Step>
+      </ol>
+      <p className="text-[13px] leading-snug text-ink-2">
+        Solo ve los pagos que haces acercando el móvil. Las compras por internet, las transferencias (el alquiler) y la nómina entran al importar el extracto del mes; nada se duplica.
+      </p>
+      <KeyList keys={keys} scope="ingest" />
+    </Card>
+  );
+}
 
-      {fresh && (
-        <div className="flex flex-col gap-2.5 rounded-ctl bg-well p-3.5 text-[13.5px]">
-          <p className="font-medium">
-            {fresh.scope === 'ingest' ? 'Clave del atajo' : 'Clave del widget'}. Cópiala ahora: no se vuelve a mostrar.
-          </p>
-          <CopyRow label="Dirección" value={`${base}/api/${fresh.scope === 'ingest' ? 'ingest' : 'summary'}`} copied={copied} onCopy={copy} />
-          <CopyRow label="Clave" value={fresh.token} copied={copied} onCopy={copy} />
-          <p className="text-ink-2">
-            {fresh.scope === 'ingest'
-              ? 'Esta clave solo sirve para apuntar pagos: no deja leer tus datos.'
-              : 'Esta clave solo deja leer el resumen del mes.'}{' '}
-            Los pasos para montar el atajo y el widget están en <strong className="text-ink">docs/apple-pay.md</strong> del proyecto.
-          </p>
-        </div>
-      )}
-
-      {others.length > 0 && (
-        <ul className="flex flex-col divide-y divide-line text-[13.5px]">
-          {others.map((t) => (
-            <li key={t.id} className="flex items-center gap-2 py-1.5">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{t.label}</span>
-                <span className="block text-ink-2">
-                  {t.lastUsedAt ? `Usada por última vez el ${new Date(t.lastUsedAt).toLocaleDateString('es-ES')}` : 'Sin usar todavía'}
-                </span>
-              </span>
-              <IconButton
-                label={`Anular la clave ${t.label}`}
-                onClick={async () => { await authed(`/tokens/${t.id}`, { method: 'DELETE' }); void load(); }}
-              >
-                <Trash2 size={16} />
-              </IconButton>
-            </li>
-          ))}
-        </ul>
-      )}
+function WidgetCard({ keys }: { keys: Keys }) {
+  const fresh = keys.fresh?.scope === 'read' ? keys.fresh.token : null;
+  const program = fresh ? widgetProgram(keys.base, fresh) : '';
+  return (
+    <Card
+      title="Widget en la pantalla de inicio"
+      subtitle="iOS no deja que una app instalada desde Safari tenga widget propio, así que no lo verás como «Hucha» en la lista de widgets. Se pone con Scriptable, una app gratuita que dibuja el widget con un programa que aquí te doy ya preparado."
+    >
+      <ol className="flex flex-col gap-4">
+        <Step n={1}>
+          <p>Instala <B>Scriptable</B> desde el App Store (gratis).</p>
+        </Step>
+        <Step n={2}>
+          <p><B>Prepara el programa.</B> Sale con tu dirección y una clave que solo deja leer el resumen del mes.</p>
+          {fresh ? (
+            <>
+              <Button size="sm" variant="primary" className="self-start" onClick={() => void keys.copy(program, 'Programa')}>
+                <Copy size={15} aria-hidden="true" /> {keys.copied === 'Programa' ? 'Copiado' : 'Copiar el programa'}
+              </Button>
+              <details className="text-[13px] text-ink-2">
+                <summary className="cursor-pointer underline underline-offset-2">Si el botón no copia, ábrelo y cópialo a mano</summary>
+                <textarea
+                  readOnly value={program} rows={6} aria-label="Programa del widget"
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="mt-2 w-full rounded-ctl border border-line bg-surface p-2 font-mono text-[11.5px] text-ink"
+                />
+              </details>
+              <p className="text-[13px] text-ink-2">Cópialo ahora: la clave no se vuelve a mostrar. Si la pierdes, prepara otro.</p>
+            </>
+          ) : (
+            <Button size="sm" variant="primary" className="self-start" onClick={() => void keys.create('read')}>Preparar el programa</Button>
+          )}
+        </Step>
+        <Step n={3}>
+          <p>Abre Scriptable → <B>+</B> (arriba a la derecha) → pega. Toca el nombre de arriba y llámalo <B>Hucha</B>. Pulsa <B>▶</B>: debe salir una vista previa con tu mes.</p>
+        </Step>
+        <Step n={4}>
+          <p>En la pantalla de inicio del iPhone: mantén pulsado un hueco → <B>Editar</B> → <B>Añadir widget</B> → busca <B>Scriptable</B> → elige tamaño (pequeño o mediano) → <B>Añadir widget</B>.</p>
+        </Step>
+        <Step n={5}>
+          <p>Mantén pulsado el widget nuevo → <B>Editar widget</B> → en «Script» elige <B>Hucha</B>. Listo: iOS lo refresca solo cada 15 a 30 minutos.</p>
+        </Step>
+      </ol>
+      <KeyList keys={keys} scope="read" />
     </Card>
   );
 }
