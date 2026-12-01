@@ -2,11 +2,11 @@ import { Search, Smartphone, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { normalize } from '../../shared/text.ts';
 import type { Tx } from '../../shared/types.ts';
-import { Button, EmptyState, MonthSwitcher, Swatch } from '../components/ui.tsx';
+import { AddButton, Button, EmptyState, MonthSwitcher, Swatch } from '../components/ui.tsx';
 import { useApp } from '../lib/app.tsx';
 import { useData } from '../lib/data.tsx';
 import { monthOf } from '../lib/dates.ts';
-import { dayLabel, money, money0, moneySigned, monthName } from '../lib/format.ts';
+import { dayLabel, dayShort, money, money0, moneySigned, monthName } from '../lib/format.ts';
 import { seriesVar } from '../lib/icons.ts';
 import { NONE_ID, groupOf, kindOf, type CatIndex } from '../lib/stats.ts';
 
@@ -77,7 +77,10 @@ export function Movimientos() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em]">Movimientos</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em]">Movimientos</h1>
+          <AddButton onClick={() => openTx()} className="lg:hidden" />
+        </div>
         <div className="-mx-2">
           <MonthSwitcher month={month} onChange={(m) => { setMonth(m); setFilter({ ...filter, day: undefined }); }} />
         </div>
@@ -182,7 +185,20 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
  * relleno y del color de su grupo si es un gasto (más grande cuanto mayor), anillo hueco si es
  * dinero que entra, y de trazo discontinuo si aún no tiene categoría.
  */
-export function TxRow({ t, idx, onOpen }: { t: Tx; idx: CatIndex; onOpen: () => void }) {
+export function TxRow({
+  t, idx, onOpen, showDate = false, bar, active = false, id,
+}: {
+  t: Tx;
+  idx: CatIndex;
+  onOpen: () => void;
+  /** en listas que no van por días: la fecha delante de la categoría */
+  showDate?: boolean;
+  /** 0-1: un hilo bajo la fila tan largo como pese el importe frente al mayor de la lista */
+  bar?: number;
+  /** señalado desde el dibujo */
+  active?: boolean;
+  id?: string;
+}) {
   const cat = t.categoryId ? idx.byId.get(t.categoryId) : undefined;
   const group = groupOf(idx, t.categoryId);
   const kind = kindOf(idx, t);
@@ -193,7 +209,13 @@ export function TxRow({ t, idx, onOpen }: { t: Tx; idx: CatIndex; onOpen: () => 
       ? { background: seriesVar(group?.color ?? 0) }
       : { border: `1.5px solid var(${kind === 'income' ? '--ink' : '--ink-3'})` };
   return (
-    <li>
+    <li id={id} className={`relative ${active ? '-mx-2 rounded-[12px] bg-well px-2 ring-[1.5px] ring-ink' : ''}`}>
+      {bar !== undefined && !active && (
+        <span
+          aria-hidden="true" className="grow-x absolute -bottom-px left-9 h-[1.5px] rounded-full"
+          style={{ width: `calc((100% - 36px) * ${Math.max(0.02, Math.min(1, bar))})`, background: cat && kind === 'expense' ? seriesVar(group?.color ?? 0) : 'var(--ink)' }}
+        />
+      )}
       <button type="button" onClick={onOpen} className="group flex w-full items-center gap-3 py-3 text-left">
         <span className="grid w-6 shrink-0 place-items-center" aria-hidden="true">
           <span className="rounded-full transition-transform group-hover:scale-125" style={{ width: size, height: size, ...mark }} />
@@ -201,8 +223,9 @@ export function TxRow({ t, idx, onOpen }: { t: Tx; idx: CatIndex; onOpen: () => 
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[15px] font-medium group-hover:underline group-hover:underline-offset-2">{t.merchant}</span>
           <span className="flex items-center gap-1.5 truncate text-[12.5px] text-ink-2">
+            {showDate && <span className="shrink-0">{dayShort(t.date)} ·</span>}
             {cat ? cat.name : <span className="font-medium text-warn-ink">Sin clasificar</span>}
-            {t.time && <span aria-hidden="true">· {t.time}</span>}
+            {t.time && !showDate && <span aria-hidden="true">· {t.time}</span>}
             {t.source === 'applepay' && (
               <span className="inline-flex items-center gap-0.5" title="Apuntado desde Apple Pay">
                 · <Smartphone size={11} aria-hidden="true" /> Apple Pay

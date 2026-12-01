@@ -15,7 +15,12 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Mientras arranca se ve la marca: tres puntos. -->
+    <div id="root">
+      <div style="position: fixed; inset: 0; display: grid; place-items: center">
+        <svg viewBox="8 21 48 22" width="96" height="44" aria-hidden="true"><circle cx="13.5" cy="32" r="4" fill="#f47230"/><circle cx="26.5" cy="32" r="6.5" fill="#338ced"/><circle cx="45" cy="32" r="9.5" fill="#00b894"/></svg>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

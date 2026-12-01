@@ -5,6 +5,7 @@ import { App } from './App.tsx';
 import './index.css';
 import { IS_PREVIEW } from './lib/app.tsx';
 import { DataProvider } from './lib/data.tsx';
+import { today } from './lib/dates.ts';
 import { db, initDb } from './lib/db.ts';
 import { loadDemo } from './lib/demo.ts';
 import { DICTIONARY_VERSION } from '../shared/defaults.ts';
@@ -24,6 +25,8 @@ async function boot() {
   }
   // la vista previa arranca con datos de ejemplo para que se vea qué hace la app
   if (IS_PREVIEW && (await db.txs.count()) === 0) await loadDemo();
+  // …y con un saldo de ejemplo, para que la gráfica de saldo salga con cifras
+  if (IS_PREVIEW && !(await db.settings.get('balanceAnchor'))) await setSetting('balanceAnchor', { date: today(), amount: 320540 });
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <DataProvider>

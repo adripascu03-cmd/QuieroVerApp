@@ -8,6 +8,7 @@ import { dayOfMonth, monthOf, weekdayMondayFirst } from '../lib/dates.ts';
 import { dayLabel, money, money0, moneySigned, monthLabel, monthShort } from '../lib/format.ts';
 import { useWidth } from '../lib/hooks.ts';
 import { seriesVar } from '../lib/icons.ts';
+import type { MonthBalance } from '../lib/balance.ts';
 import type { DayDetail, MonthPoint } from '../lib/stats.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -16,116 +17,139 @@ function Readout({ children }: { children: React.ReactNode }) {
   return <p aria-live="polite" className="tnum min-h-[20px] text-[12.5px] text-ink-2">{children}</p>;
 }
 
-// ------------------------------------------------------------------ ritmo: el gasto del mes como un hilo con cuentas
+// ------------------------------------------------------------------ saldo: lo que hay en la cuenta, día a día
 
 /**
- * Lo gastado, acumulado día a día. El hilo de este mes lleva una cuenta en cada día con gasto
- * (más grande cuanto más se gastó, del color del grupo que más pesó). El hilo tenue es el mes anterior.
+ * El saldo del mes como un hilo: empieza donde acabó el mes anterior, sube el día que cobras
+ * (anillo) y baja con cada día de gasto (una cuenta, más grande cuanto más se gastó). La línea
+ * de puntos marca el nivel con el que empezaste: por encima, vas ganando; por debajo, perdiendo.
+ * Si aún no se conoce el saldo real, se dibuja lo que ha cambiado desde el día 1.
  */
-export function PaceThread({
-  days, current, previous, projected, label, previousLabel,
-}: {
-  days: DayDetail[];
-  /** acumulado de este mes hasta hoy */
-  current: number[];
-  /** acumulado del mes anterior, completo */
-  previous: number[];
-  projected: number | null;
-  label: string;
-  previousLabel: string;
-}) {
+export function BalanceThread({ balance: b, days, todayISO }: { balance: MonthBalance; days: DayDetail[]; todayISO: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const height = 230;
-  const m = { top: 22, right: 66, bottom: 24, left: 14 };
+  const height = 250;
   const n = days.length;
-  const through = current.length;
-  const last = current[through - 1] ?? 0;
-  const prevLast = previous[previous.length - 1] ?? 0;
-  const max = Math.max(last, prevLast, projected ?? 0, 100) * 1.05;
-  const x = (day: number) => m.left + ((day - 1) / Math.max(1, n - 1)) * Math.max(10, width - m.left - m.right);
-  const y = (v: number) => height - m.bottom - (v / max) * (height - m.top - m.bottom);
-  const path = d3line<number>().x((_, i) => x(i + 1)).y((v) => y(v)).curve(curveMonotoneX);
-  const maxDay = Math.max(1, ...days.slice(0, through).map((d) => d.spent));
+  const through = b.throughDay;
+  const base = b.known ? 0 : b.start;
+  // posición 0 = el arranque del mes; posición d = al acabar el día d
+  const series = [b.start - base, ...b.daily.map((v) => v - base)];
+  const show = (v: number) => (b.known ? money0(v) : moneySigned(Math.round(v / 100) * 100).replace(',00', ''));
+  const live = monthOf(todayISO) === b.month;
+  // el arranque y el final se rotulan a los lados del hilo, cada uno en su margen: así nunca lo pisan
+  const startText = { caption: b.known ? 'Inicio' : 'Día 1', value: b.known ? money0(b.start) : '' };
+  const endText = { caption: live ? 'Hoy' : 'Final', value: show(series[through] ?? series[0]) };
+  const room = (t: { caption: string; value: string }) => 22 + Math.max(t.caption.length * 7.4, t.value.length * 7.7);
+  // a mitad de mes el final cae en medio del dibujo y su rótulo ya tiene sitio a la derecha
+  const m = { top: 46, right: live && through / n < 0.7 ? 16 : room(endText), bottom: 58, left: room(startText) };
+  const lo = Math.min(...series);
+  const hi = Math.max(...series);
+  const span = Math.max(hi - lo, 1);
+  const plotW = Math.max(10, width - m.left - m.right);
+  const x = (day: number) => m.left + (day / n) * plotW;
+  const y = (v: number) => m.top + (1 - (v - lo) / span) * (height - m.top - m.bottom);
+  const path = d3line<number>().x((_, i) => x(i)).y((v) => y(v)).curve(curveMonotoneX);
+  const maxSpent = Math.max(1, ...days.slice(0, through).map((d) => d.spent));
 
   const pick = (clientX: number, el: Element) => {
     const rect = el.getBoundingClientRect();
-    const t = (clientX - rect.left - m.left) / Math.max(10, width - m.left - m.right);
-    setHover(clamp(Math.round(t * (n - 1)) + 1, 1, n));
+    setHover(clamp(Math.round(((clientX - rect.left - m.left) / plotW) * n), 1, n));
   };
 
-  // la etiqueta del mes anterior se aparta si cae encima de la de este mes
-  const endY = y(last);
-  let prevY = y(prevLast);
-  if (previous.length > 0 && Math.abs(prevY - endY) < 26 && through >= n - 2) prevY = endY + (prevY >= endY ? 26 : -26);
-  const h = hover !== null ? days[hover - 1] : null;
+  const startY = y(series[0]);
+  const endX = x(through);
+  const endY = y(series[through] ?? series[0]);
+  const pay = b.payday;
+  const payX = pay ? x(pay.day) : 0;
+  const payY = pay ? y(series[pay.day]) : 0;
+  const payCaption = pay ? `Día ${pay.day}${pay.merchant ? ` · ${pay.merchant.slice(0, 14)}` : ''}` : '';
+  // la etiqueta del cobro va centrada sobre su anillo, sin salirse por los lados
+  const payHalf = payCaption.length * 3.7 + 4;
+  const payLabelX = clamp(payX, payHalf, Math.max(payHalf, width - payHalf));
+  const h = hover !== null && hover <= through ? hover : null;
 
   return (
     <div className="flex flex-col gap-2">
       <div ref={ref} style={{ height }}>
-        {width > 0 && (
+        {width > 0 && through > 0 && (
           <svg
             width={width} height={height} role="img" tabIndex={0} className="block touch-pan-y outline-none select-none"
-            aria-label={`Gasto acumulado de ${label}: ${money(last)} hasta el día ${through}. Con las flechas se recorren los días.`}
+            aria-label={b.known
+              ? `Saldo: empiezas con ${money(b.start)} y ${live ? 'hoy tienes' : 'acabas con'} ${money(b.end)}. Con las flechas se recorren los días.`
+              : `Tu cuenta ha cambiado ${moneySigned(b.end - b.start)} en el mes. Con las flechas se recorren los días.`}
             onPointerMove={(e) => pick(e.clientX, e.currentTarget)} onPointerDown={(e) => pick(e.clientX, e.currentTarget)}
             onPointerLeave={() => setHover(null)} onBlur={() => setHover(null)}
             onKeyDown={(e) => {
               if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
               e.preventDefault();
-              setHover((d) => clamp((d ?? through) + (e.key === 'ArrowRight' ? 1 : -1), 1, n));
+              setHover((d) => clamp((d ?? through) + (e.key === 'ArrowRight' ? 1 : -1), 1, through));
             }}
           >
-            <line x1={m.left} x2={width - m.right} y1={y(0)} y2={y(0)} stroke="var(--line-strong)" strokeWidth="1" />
             {[1, 8, 15, 22, n].map((d) => (
-              <text key={d} x={x(d)} y={height - 6} textAnchor={d === 1 ? 'start' : d === n ? 'end' : 'middle'} className="flow-caption" fill="var(--ink-2)">{d}</text>
+              <text key={d} x={x(d)} y={height - 6} textAnchor={d === n ? 'end' : 'middle'} className="flow-caption" fill="var(--ink-2)">{d}</text>
             ))}
+            <line x1={m.left} x2={x(n)} y1={height - 22} y2={height - 22} stroke="var(--line)" strokeWidth="1" />
 
-            {previous.length > 1 && (
-              <>
-                <path d={path(previous) ?? ''} pathLength={1} className="draw" fill="none" stroke="var(--ink-3)" strokeWidth="1" opacity="0.7" />
-                <text x={x(previous.length) + 9} y={prevY + 4} className="flow-caption" fill="var(--ink-2)">{previousLabel}</text>
-              </>
-            )}
-            {projected !== null && through >= 1 && through < n && (
-              <>
-                <line x1={x(through)} y1={endY} x2={x(n)} y2={y(projected)} stroke="var(--ink)" strokeWidth="1" strokeDasharray="1 4" strokeLinecap="round" />
-                <circle cx={x(n)} cy={y(projected)} r="4" fill="var(--page)" stroke="var(--ink)" strokeWidth="1.5" />
-                <text x={x(n) + 9} y={y(projected) + 4} fontSize="12" fill="var(--ink-2)" className="tnum">≈ {money0(projected)}</text>
-              </>
-            )}
-            {through > 1 && <path d={path(current) ?? ''} pathLength={1} className="draw" fill="none" stroke="var(--ink)" strokeWidth="1.25" strokeLinecap="round" />}
+            {/* el nivel con el que empezaste */}
+            <line x1={m.left} x2={x(n)} y1={startY} y2={startY} stroke="var(--ink-3)" strokeWidth="1" strokeDasharray="1 5" strokeLinecap="round" />
+
+            <path d={path(series) ?? ''} pathLength={1} className="draw" fill="none" stroke="var(--ink)" strokeWidth="1.25" strokeLinecap="round" />
 
             {days.slice(0, through).map((d, i) =>
-              d.spent > 0 ? (
+              d.spent > 0 && d.day !== pay?.day ? (
                 <circle
                   key={d.day} className="flow-dot" style={{ animationDelay: `${300 + i * 22}ms` }}
-                  cx={x(d.day)} cy={y(current[i])} r={1.8 + 6.4 * Math.sqrt(d.spent / maxDay)}
+                  cx={x(d.day)} cy={y(series[d.day])} r={1.8 + 6 * Math.sqrt(d.spent / maxSpent)}
                   fill={seriesVar(d.color)} stroke="var(--page)" strokeWidth="1.5"
                 />
               ) : null,
             )}
-            {through >= 1 && (projected === null || through >= n) && (
-              <text x={x(through) + 9} y={endY + 4} fontSize="12.5" fontWeight="600" fill="var(--ink)" className="tnum">{money0(last)}</text>
-            )}
-            {through >= 1 && through < n && (
-              <text x={x(through)} y={endY - 14} textAnchor="end" fontSize="12.5" fontWeight="600" fill="var(--ink)" className="flow-label tnum">{money0(last)}</text>
+
+            {/* arranque */}
+            <circle cx={x(0)} cy={startY} r="3.5" fill="var(--page)" stroke="var(--ink)" strokeWidth="1.5" />
+            <text x={x(0) - 11} y={startText.value ? startY - 5 : startY + 4} textAnchor="end" className="flow-label">
+              <tspan className="flow-caption" fill="var(--ink-2)">{startText.caption}</tspan>
+              {startText.value && <tspan x={x(0) - 11} dy="15" fontSize="13" fontWeight="600" fill="var(--ink)" className="tnum">{startText.value}</tspan>}
+            </text>
+
+            {/* el día que cobras: lo que entra es un anillo */}
+            {pay && (
+              <>
+                <circle cx={payX} cy={payY} r="6.5" fill="var(--page)" stroke="var(--ink)" strokeWidth="1.5" className="flow-dot" style={{ animationDelay: '500ms' }} />
+                <text x={payLabelX} y={payY - 30} textAnchor="middle" className="flow-label">
+                  <tspan className="flow-caption" fill="var(--ink-2)">{payCaption}</tspan>
+                  <tspan x={payLabelX} dy="15" fontSize="13" fontWeight="600" fill="var(--ink)" className="tnum">+{money0(pay.amount)}</tspan>
+                </text>
+              </>
             )}
 
-            {hover !== null && (
-              <line x1={x(hover)} x2={x(hover)} y1={m.top - 8} y2={y(0)} stroke="var(--line-strong)" strokeWidth="1" pointerEvents="none" />
+            {/* dónde estás (o cómo acabó) */}
+            <circle cx={endX} cy={endY} r="4.5" fill="var(--ink)" stroke="var(--page)" strokeWidth="2" />
+            <text x={endX + 11} y={endY - 5} className="flow-label">
+              <tspan className="flow-caption" fill="var(--ink-2)">{endText.caption}</tspan>
+              <tspan x={endX + 11} dy="15" fontSize="13" fontWeight="600" fill="var(--ink)" className="tnum">{endText.value}</tspan>
+            </text>
+
+            {h !== null && (
+              <g pointerEvents="none">
+                <line x1={x(h)} x2={x(h)} y1={m.top - 30} y2={height - 22} stroke="var(--line-strong)" strokeWidth="1" />
+                <circle cx={x(h)} cy={y(series[h])} r="4" fill="var(--page)" stroke="var(--ink)" strokeWidth="1.5" />
+              </g>
             )}
           </svg>
         )}
+        {width > 0 && through === 0 && (
+          <p className="grid h-full place-items-center text-[14px] text-ink-2">Este mes aún no ha empezado.</p>
+        )}
       </div>
       <Readout>
-        {h ? (
+        {h !== null ? (
           <>
-            <span className="font-semibold text-ink">Día {h.day}</span>
-            {h.day <= through ? <> · {h.spent > 0 ? `${money(h.spent)} ese día` : 'sin gasto'} · llevabas {money0(current[h.day - 1])}</> : ' · aún no ha llegado'}
-            {h.day <= previous.length && <> · en {previousLabel}, {money0(previous[h.day - 1])}</>}
+            <span className="font-semibold text-ink">Día {h}</span> · {b.change[h - 1] === 0 ? 'sin movimientos' : `${moneySigned(b.change[h - 1])} ese día`} ·{' '}
+            {b.known ? `quedaban ${money0(b.daily[h - 1])}` : `${moneySigned(b.daily[h - 1] - b.start)} desde el día 1`}
           </>
         ) : (
-          'Cada cuenta es un día con gasto. Pasa el dedo para leerlos.'
+          'El anillo es el día que cobras; cada punto, un día con gasto. Pasa el dedo para leerlos.'
         )}
       </Readout>
     </div>

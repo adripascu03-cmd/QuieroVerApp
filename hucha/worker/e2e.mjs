@@ -112,7 +112,18 @@ assert.equal(r.data.spent, 1399 + 2340 + 890 + 500 + 546 + 300);
 assert.equal(r.data.groups[0].name, 'Comida');
 assert.equal(r.data.budget, 5000);
 assert.equal(r.data.recent.length, 5);
+assert.equal(r.data.balance, null, 'sin saldo anotado no se inventa uno');
+assert.ok(r.data.groups.every((g) => g.count >= 1), 'cada grupo dice cuántos pagos lleva');
 step('el widget recibe el resumen del mes');
+
+// en la app se anota cuánto había ayer en la cuenta: el widget da el saldo de hoy
+const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+const t1 = Date.now();
+r = await call('/sync', { token: app, body: { docs: [{ kind: 'setting', id: 'balanceAnchor', updatedAt: t1, deleted: false, data: { key: 'balanceAnchor', value: { date: yesterday, amount: 100000 }, updatedAt: t1 } }] } });
+r = await call('/summary', { token: widget });
+assert.equal(r.data.balance.now, 100000 - (1399 + 2340 + 890 + 500 + 546 + 300));
+assert.equal(r.data.balance.monthStart <= 100000, true);
+step('con el saldo anotado, el widget sabe cuánto queda en la cuenta');
 
 // borrar una categoría de serie: el servidor deja de usarla al clasificar
 r = await call('/sync', { token: app, body: { docs: [{ kind: 'cat', id: 'c-cafes', updatedAt: Date.now(), deleted: true, data: { id: 'c-cafes', deleted: true } }] } });
@@ -138,6 +149,7 @@ step('la descarga por páginas no pierde nada');
 
 // anular claves y cerrar sesión
 r = await call('/tokens', { token: app });
+assert.equal(r.data.tokens.filter((t) => t.scope === 'full').some((t) => t.id === r.data.current), true, 'la lista dice cuál es la sesión de quien pregunta');
 const payId = r.data.tokens.find((t) => t.scope === 'ingest').id;
 assert.ok(r.data.tokens.every((t) => !('hash' in t)));
 await call(`/tokens/${payId}`, { token: app, method: 'DELETE' });

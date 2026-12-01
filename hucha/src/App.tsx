@@ -1,6 +1,7 @@
 import { ChartColumn, List, PiggyBank, Plus, Settings, Tags, Waypoints, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Tx } from '../shared/types.ts';
+import { Mark } from './components/Mark.tsx';
 import { TxSheet } from './components/TxSheet.tsx';
 import { AppContext, IS_PREVIEW, type AppCtx, type ToastMsg, type TxFilter } from './lib/app.tsx';
 import { useData } from './lib/data.tsx';
@@ -15,17 +16,18 @@ import { Movimientos } from './screens/Movimientos.tsx';
 import { Analisis } from './screens/Analisis.tsx';
 import { Inicio } from './screens/Inicio.tsx';
 
-const NAV: { route: Route; label: string; icon: LucideIcon; mobile: boolean }[] = [
-  { route: 'inicio', label: 'Inicio', icon: Waypoints, mobile: true },
-  { route: 'movimientos', label: 'Movimientos', icon: List, mobile: true },
-  { route: 'analisis', label: 'Análisis', icon: ChartColumn, mobile: true },
-  { route: 'ahorro', label: 'Ahorro', icon: PiggyBank, mobile: false },
-  { route: 'categorias', label: 'Categorías', icon: Tags, mobile: false },
-  { route: 'ajustes', label: 'Ajustes', icon: Settings, mobile: true },
+const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
+  { route: 'inicio', label: 'Inicio', icon: Waypoints },
+  { route: 'movimientos', label: 'Movimientos', icon: List },
+  { route: 'analisis', label: 'Análisis', icon: ChartColumn },
+  { route: 'ahorro', label: 'Ahorro', icon: PiggyBank },
+  { route: 'categorias', label: 'Categorías', icon: Tags },
+  { route: 'ajustes', label: 'Ajustes', icon: Settings },
 ];
 
-/** En el móvil hay cuatro pestañas: Ahorro vive dentro de Análisis y Categorías dentro de Ajustes. */
-const MOBILE_HOME: Partial<Record<Route, Route>> = { ahorro: 'analisis', categorias: 'ajustes' };
+/** En el móvil, Inicio va en el centro y las demás a sus lados. Categorías vive dentro de Ajustes. */
+const MOBILE: Route[] = ['ahorro', 'movimientos', 'inicio', 'analisis', 'ajustes'];
+const MOBILE_HOME: Partial<Record<Route, Route>> = { categorias: 'ajustes' };
 
 export function App({ persistent }: { persistent: boolean }) {
   const [route, go] = useRoute();
@@ -65,7 +67,7 @@ export function App({ persistent }: { persistent: boolean }) {
         {/* barra lateral: pantallas grandes */}
         <aside className="glass fixed inset-y-0 left-0 z-20 hidden w-[236px] flex-col gap-1 border-r border-line pt-7 pb-5 pl-6 lg:flex">
           <div className="flex items-center gap-2.5 pb-8">
-            <Logo />
+            <Mark size={38} />
             <span className="font-display text-[22px] font-semibold tracking-[-0.02em]">Hucha</span>
           </div>
           {/* el borde derecho de la barra es el hilo; la sección activa lleva su nudo sobre él */}
@@ -139,28 +141,32 @@ export function App({ persistent }: { persistent: boolean }) {
           }}
         >
           <div className="mx-auto grid h-[62px] max-w-md grid-cols-5 items-center">
-            {NAV.filter((n) => n.mobile).map((n, i) => (
-              <div key={n.route} className="contents">
-                {i === 2 && (
+            {MOBILE.map((r) => {
+              const n = NAV.find((x) => x.route === r)!;
+              const on = (MOBILE_HOME[route] ?? route) === r;
+              // Inicio es el nudo del centro: un anillo, relleno cuando estás en él
+              if (r === 'inicio') {
+                return (
                   <button
-                    type="button" onClick={() => setSheet({})} aria-label="Añadir movimiento"
-                    className="mx-auto grid size-12 place-items-center rounded-full border-[1.5px] border-ink bg-page transition-transform active:scale-95"
+                    key={r} type="button" onClick={() => go(r)} aria-label="Inicio" aria-current={on ? 'page' : undefined}
+                    className={`mx-auto grid size-[50px] -translate-y-1.5 place-items-center rounded-full border-[1.5px] border-ink transition-[transform,background,color] active:scale-95 ${
+                      on ? 'bg-inverse text-on-inverse' : 'bg-page text-ink'
+                    }`}
                   >
-                    <Plus size={22} strokeWidth={1.8} />
+                    <n.icon size={23} strokeWidth={1.7} aria-hidden="true" />
                   </button>
-                )}
+                );
+              }
+              return (
                 <button
-                  type="button" onClick={() => go(n.route)}
-                  aria-current={(MOBILE_HOME[route] ?? route) === n.route ? 'page' : undefined}
-                  className={`nav-tab relative flex h-full flex-col items-center justify-center gap-1 text-[10.5px] ${
-                    (MOBILE_HOME[route] ?? route) === n.route ? 'font-semibold text-ink' : 'font-medium text-ink-3'
-                  }`}
+                  key={r} type="button" onClick={() => go(r)} aria-current={on ? 'page' : undefined}
+                  className={`nav-tab relative flex h-full flex-col items-center justify-center gap-1 text-[10.5px] ${on ? 'font-semibold text-ink' : 'font-medium text-ink-3'}`}
                 >
                   <n.icon size={21} strokeWidth={1.7} aria-hidden="true" />
                   {n.label}
                 </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </nav>
 
@@ -185,15 +191,5 @@ export function App({ persistent }: { persistent: boolean }) {
         {sheet && <TxSheet tx={sheet.tx} onClose={closeSheet} />}
       </div>
     </AppContext.Provider>
-  );
-}
-
-function Logo() {
-  return (
-    <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="15" fill="var(--inverse)" />
-      <rect x="18" y="14" width="28" height="5" rx="2.5" fill="var(--on-inverse)" />
-      <path d="M20 26h24v22l-4-3-4 3-4-3-4 3-4-3-4 3z" fill="var(--on-inverse)" />
-    </svg>
   );
 }

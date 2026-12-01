@@ -8,7 +8,8 @@ import { Legend, Tip, TipRow } from './ChartCard.tsx';
 type Point = { month: string; total: number };
 
 /** Ahorro acumulado: lo que ya ha pasado (línea continua) y a dónde vas si sigues igual (punteada). */
-export function ForecastChart({ history, projection, goal }: { history: Point[]; projection: Point[]; goal: number | null }) {
+export function ForecastChart({ history, projection, goal, real = false }: { history: Point[]; projection: Point[]; goal: number | null; real?: boolean }) {
+  const what = real ? 'Saldo' : 'Ahorro acumulado';
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const height = 240;
@@ -47,7 +48,7 @@ export function ForecastChart({ history, projection, goal }: { history: Point[];
         {width > 0 && n > 0 && (
           <svg
             width={width} height={height} role="img" tabIndex={0}
-            aria-label={`Ahorro acumulado: ${money(nowPoint?.v ?? 0)} hoy; ${money(all[n - 1].total)} en ${monthLabel(all[n - 1].month)} si sigues al mismo ritmo.`}
+            aria-label={`${what}: ${money(nowPoint?.v ?? 0)} hoy; ${money(all[n - 1].total)} en ${monthLabel(all[n - 1].month)} si sigues al mismo ritmo.`}
             onPointerMove={onMove} onPointerLeave={() => setHover(null)} onKeyDown={onKey} onBlur={() => setHover(null)}
             className="block touch-pan-y outline-none"
           >
@@ -88,7 +89,8 @@ export function ForecastChart({ history, projection, goal }: { history: Point[];
             {nowPoint && (
               <>
                 <circle cx={x(nowPoint.i)} cy={y(nowPoint.v)} r="4.5" fill="var(--ink)" stroke="var(--page)" strokeWidth="2" />
-                <text x={x(nowPoint.i)} y={y(nowPoint.v) - 12} textAnchor={nowPoint.i === 0 ? 'start' : 'middle'} fontSize="12" fontWeight="600" fill="var(--ink)" stroke="var(--page)" strokeWidth="4" paintOrder="stroke" className="tnum">
+                {/* si el hilo llega desde arriba, el rótulo va debajo del punto para no pisarlo */}
+                <text x={x(nowPoint.i)} y={y(nowPoint.v) + ((hist[nowIdx - 1]?.v ?? -Infinity) > nowPoint.v ? 22 : -12)} textAnchor={nowPoint.i === 0 ? 'start' : 'middle'} fontSize="12" fontWeight="600" fill="var(--ink)" stroke="var(--page)" strokeWidth="4" paintOrder="stroke" className="tnum">
                   Hoy {money0(nowPoint.v)}
                 </text>
               </>
@@ -104,13 +106,13 @@ export function ForecastChart({ history, projection, goal }: { history: Point[];
         {hover !== null && width > 0 && (
           <Tip x={x(hover)} y={8} width={width}>
             <p className="mb-1 font-semibold">{monthLabel(all[hover].month)}</p>
-            <TipRow line swatch="var(--ink)" label={hover > nowIdx ? 'Previsto' : 'Acumulado'} value={money0(all[hover].total)} />
+            <TipRow line swatch="var(--ink)" label={hover > nowIdx ? 'Previsto' : real ? 'Saldo' : 'Acumulado'} value={money0(all[hover].total)} />
           </Tip>
         )}
       </div>
       <Legend
         items={[
-          { label: 'Ahorro acumulado', color: 'var(--ink)', line: true },
+          { label: real ? 'Tu saldo a fin de mes' : 'Ahorro acumulado', color: 'var(--ink)', line: true },
           { label: 'Previsión al ritmo actual', color: 'var(--ink)', line: true, dashed: true },
         ]}
       />

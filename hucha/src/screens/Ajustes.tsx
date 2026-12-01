@@ -369,9 +369,41 @@ function SyncCard() {
           </Button>
           <Button size="sm" variant="ghost" onClick={() => void disconnect()}>Desconectar este dispositivo</Button>
         </div>
+        <Devices />
       </Card>
       <ApplePayCard />
     </>
+  );
+}
+
+/** Los dispositivos con la sesión abierta. Si pierdes uno, desde aquí se le cierra. */
+function Devices() {
+  const [list, setList] = useState<{ current: string; tokens: TokenInfo[] } | null>(null);
+  const load = () => authed<{ current: string; tokens: TokenInfo[] }>('/tokens').then(setList).catch(() => undefined);
+  useEffect(() => { void load(); }, []);
+  const devices = list?.tokens.filter((t) => t.scope === 'full') ?? [];
+  if (devices.length < 2) return null;
+  return (
+    <div className="flex flex-col gap-1 border-t border-dashed border-line-strong pt-3">
+      <h3 className="label">Dispositivos con la sesión abierta</h3>
+      <ul className="flex flex-col divide-y divide-line text-[13.5px]">
+        {devices.map((t) => (
+          <li key={t.id} className="flex min-h-11 items-center gap-2 py-1.5">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{t.label}{t.id === list?.current ? ' · este' : ''}</span>
+              <span className="block text-ink-2">
+                {t.lastUsedAt ? `Usado por última vez el ${new Date(t.lastUsedAt).toLocaleDateString('es-ES')}` : `Conectado el ${new Date(t.createdAt).toLocaleDateString('es-ES')}`}
+              </span>
+            </span>
+            {t.id !== list?.current && (
+              <Button size="sm" variant="ghost" onClick={async () => { await authed(`/tokens/${t.id}`, { method: 'DELETE' }); void load(); }}>
+                Cerrar su sesión
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -12,7 +12,7 @@ import { iconFor, onSeriesVar, seriesVar } from '../lib/icons.ts';
 
 interface Line { id: string; d: string; color: number; gradient: boolean; delay: number }
 interface Twig { id: string; d: string; color: number }
-interface Dot { id: string; x: number; y: number; r: number; color: number; tx: Tx; value: number }
+interface Dot { id: string; x: number; y: number; r: number; color: number; tx: Tx; value: number; /** nodo del que cuelga */ node: string }
 interface Knot {
   id: string;
   x: number;
@@ -39,10 +39,13 @@ interface Scene {
   knots: Knot[];
   pulses: { d: string; dur: number; begin: number }[];
   caption?: { x: number; y: number; text: string };
+  /** alto que necesita el dibujo, si es menos que el disponible */
+  height?: number;
 }
 
 interface Leaf extends SimulationNodeDatum {
   id: string;
+  node: string;
   tx: Tx;
   value: number;
   gx: number;
@@ -98,7 +101,7 @@ function scatter(
       .sort((a, b) => b.v - a.v)
       .forEach(({ t, v }, i) => {
         leaves.push({
-          id: `${g.id}:${t.id}`, tx: t, value: v, gx: g.x, fromX: g.x, fromY: g.fromY, color: g.color, r: 2,
+          id: `${g.id}:${t.id}`, node: g.id, tx: t, value: v, gx: g.x, fromX: g.x, fromY: g.fromY, color: g.color, r: 2,
           x: g.x + ((i % 5) - 2) * 5, y: box.top + 6 + Math.floor(i / 5) * 7,
         });
       });
@@ -114,7 +117,7 @@ function scatter(
   const sim = forceSimulation(leaves)
     .stop()
     .force('x', forceX<Leaf>((d) => d.gx).strength(0.085))
-    .force('y', forceY<Leaf>(box.top + (box.bottom - box.top) * 0.34).strength(0.03))
+    .force('y', forceY<Leaf>(box.top + (box.bottom - box.top) * 0.4).strength(0.03))
     .force('hit', forceCollide<Leaf>((d) => d.r + 1.5).iterations(3));
   for (let i = 0; i < 220; i++) {
     sim.tick();
@@ -123,7 +126,7 @@ function scatter(
       l.y = clamp(l.y, box.top + l.r, box.bottom - l.r);
     }
   }
-  const dots: Dot[] = leaves.map((l) => ({ id: l.id, x: l.x, y: l.y, r: l.r, color: l.color, tx: l.tx, value: l.value }));
+  const dots: Dot[] = leaves.map((l) => ({ id: l.id, x: l.x, y: l.y, r: l.r, color: l.color, tx: l.tx, value: l.value, node: l.node }));
   const twigs: Twig[] = leaves.map((l) => {
     const mid = (l.fromY + l.y) / 2;
     return {
@@ -132,6 +135,52 @@ function scatter(
     };
   });
   return { dots, twigs };
+}
+
+/**
+ * Los movimientos de un nodo sin partes (un comercio), en fila: de mayor a menor, como cuentas
+ * ensartadas en hilos. Cada fila va centrada bajo el nodo.
+ */
+function strung(node: FlowNode, W: number, fromY: number): { dots: Dot[]; twigs: Twig[]; trunk: string; bottom: number } {
+  const pad = 22;
+  const gap = 6;
+  const items = node.txs
+    .map((t) => ({ t, v: valueOf(t, node.side) }))
+    .filter((x) => x.v > 0)
+    .sort((a, b) => b.v - a.v)
+    .slice(0, 150);
+  if (items.length === 0) return { dots: [], twigs: [], trunk: '', bottom: fromY };
+  const max = items[0].v;
+  const rMax = items.length > 60 ? 8 : items.length > 14 ? 11 : 13;
+  const rOf = (v: number) => 2.6 + (rMax - 2.6) * Math.sqrt(v / max);
+  const rows: { t: Tx; v: number; r: number }[][] = [[]];
+  let used = 0;
+  for (const it of items) {
+    const r = rOf(it.v);
+    if (used + r * 2 + gap > W - pad * 2 && rows[rows.length - 1].length > 0) {
+      rows.push([]);
+      used = 0;
+    }
+    rows[rows.length - 1].push({ ...it, r });
+    used += r * 2 + gap;
+  }
+  const rowH = rMax * 2 + 12;
+  const y0 = fromY + 30 + rMax;
+  const dots: Dot[] = [];
+  const twigs: Twig[] = [];
+  rows.forEach((row, k) => {
+    const y = y0 + k * rowH;
+    const total = row.reduce((a, b) => a + b.r * 2 + gap, -gap);
+    let x = W / 2 - total / 2;
+    for (const b of row) {
+      dots.push({ id: `${node.id}:${b.t.id}`, node: node.id, x: x + b.r, y, r: b.r, color: node.color, tx: b.t, value: b.v });
+      x += b.r * 2 + gap;
+    }
+    const half = Math.max(total / 2, 10);
+    twigs.push({ id: `rail${k}`, color: node.color, d: `M${(W / 2 - half).toFixed(1)},${y}L${(W / 2 + half).toFixed(1)},${y}` });
+  });
+  const lastY = y0 + (rows.length - 1) * rowH;
+  return { dots, twigs, trunk: `M${(W / 2).toFixed(1)},${fromY}L${(W / 2).toFixed(1)},${lastY}`, bottom: lastY + rMax };
 }
 
 // ------------------------------------------------------------------ vista general: entra → mes → sale
@@ -170,7 +219,8 @@ function overview(flow: Flow, W: number, H: number, monthLabel: string): Scene {
 
   // posiciones
   // arriba los hilos salen separados y se van juntando, como en un haz que se estrecha
-  const between = 30;
+  // con muchas fuentes se separan más, para que quepan sus nombres
+  const between = sources.length >= 4 ? 58 : sources.length === 3 ? 42 : 30;
   const gapS = clamp((inner * 0.8 - between * (sources.length - 1)) / L, 1.2, 3.4);
   const widthS = nSrc.map((n) => Math.max(6, (n - 1) * gapS));
   const totalS = widthS.reduce((a, b) => a + b, 0) + between * (sources.length - 1);
@@ -235,7 +285,7 @@ function overview(flow: Flow, W: number, H: number, monthLabel: string): Scene {
   sources.forEach((s, j) => {
     knots.push({
       id: `s${j}`, x: xs[j], y: yIn, r: 4, color: -1, hollow: true, target: s.node, bar: widthS[j],
-      label: { name: short(s.name, sources.length > 2 ? 12 : sources.length === 2 ? 16 : 24), amount: money0(s.amount), at: 'above' },
+      label: { name: short(s.name, sources.length > 3 ? 9 : sources.length === 3 ? 12 : sources.length === 2 ? 16 : 24), amount: money0(s.amount), at: 'above' },
       aria: `${s.name}: ${money(s.amount)}`,
     });
   });
@@ -284,6 +334,16 @@ function focus(node: FlowNode, weight: number, W: number, H: number): Scene {
     aria: `${node.name}: ${money(node.amount)}`,
   });
 
+  // un comercio no se abre en más partes: sus pagos se ponen en fila, de mayor a menor
+  if (kids.length === 0) {
+    const row = strung(node, W, yX + 13);
+    if (row.trunk) lines.push({ id: 'trunk', d: row.trunk, color: node.color, gradient: false, delay: 140 });
+    return {
+      key: `focus:${node.id}`, gradientFrom: 0, gradientTo: 1, lines, twigs: row.twigs, dots: row.dots, knots, pulses,
+      height: Math.max(150, row.bottom + 18),
+    };
+  }
+
   // cada parte en su columna; si son muchas van en zigzag (una arriba, otra abajo) para que quepan los nombres
   const order = centerOut(kids);
   const twoRows = order.length > 4 || (W < 480 && order.length > 2);
@@ -319,26 +379,31 @@ function focus(node: FlowNode, weight: number, W: number, H: number): Scene {
     });
   });
 
-  const lastY = kids.length === 0 ? yX : twoRows ? y2 : y1;
-  const groups = kids.length === 0
-    ? [{ id: node.id, x: cx, fromY: yX + 13, color: node.color, side: node.side, txs: node.txs }]
-    : place.map(({ kid, x, y }) => ({ id: kid.id, x, fromY: y + 40, color: node.color, side: node.side, txs: kid.txs }));
-  const { dots, twigs } = scatter(groups, { left: pad - 8, right: W - pad + 8, top: lastY + (kids.length === 0 ? 34 : 58), bottom: H - 8 });
+  const lastY = twoRows ? y2 : y1;
+  const groups = place.map(({ kid, x, y }) => ({ id: kid.id, x, fromY: y + 40, color: node.color, side: node.side, txs: kid.txs }));
+  // el dibujo ocupa lo que piden sus puntos, no todo el alto: debajo va la lista
+  const top = lastY + 58;
+  const bottom = Math.min(H - 8, top + clamp(Math.sqrt(node.count) * 23, 70, 210));
+  const { dots, twigs } = scatter(groups, { left: pad - 8, right: W - pad + 8, top, bottom });
 
-  return { key: `focus:${node.id}`, gradientFrom: 0, gradientTo: 1, lines, twigs, dots, knots, pulses };
+  return { key: `focus:${node.id}`, gradientFrom: 0, gradientTo: 1, lines, twigs, dots, knots, pulses, height: bottom + 10 };
 }
 
 // ------------------------------------------------------------------ dibujo
 
 export function FlowTree({
-  flow, path, onSelect, onOpenTx, monthLabel, height,
+  flow, path, onSelect, onPickTx, picked, monthLabel, height,
 }: {
   flow: Flow;
   /** nodos abiertos, de la raíz al seleccionado */
   path: string[];
   onSelect: (id: string) => void;
-  onOpenTx: (tx: Tx) => void;
+  /** al tocar un punto: el movimiento y el nodo del que cuelga */
+  onPickTx: (tx: Tx, nodeId: string) => void;
+  /** el movimiento señalado: su punto lleva un anillo */
+  picked?: string | null;
   monthLabel: string;
+  /** alto disponible; un nodo abierto puede pedir menos */
   height: number;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -352,10 +417,11 @@ export function FlowTree({
   const reduced = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const colors = useMemo(() => [...new Set(scene?.lines.filter((l) => l.gradient).map((l) => l.color) ?? [])], [scene]);
 
+  const h = scene?.height ? Math.min(scene.height, height) : height;
   return (
-    <div ref={ref} className="relative w-full" style={{ height }}>
+    <div ref={ref} className="relative w-full" style={{ height: h }}>
       {scene && (
-        <svg key={scene.key} width={width} height={height} className="flow block select-none" role="group" aria-label="El dinero del mes: de dónde entra y a dónde va">
+        <svg key={scene.key} width={width} height={h} className="flow block select-none" role="group" aria-label="El dinero del mes: de dónde entra y a dónde va">
           <defs>
             {colors.map((c) => (
               <linearGradient key={c} id={`flow-g${c}`} gradientUnits="userSpaceOnUse" x1="0" y1={scene.gradientFrom} x2="0" y2={scene.gradientTo}>
@@ -388,10 +454,11 @@ export function FlowTree({
 
           <g className="flow-dots">
             {scene.dots.map((d, i) => (
-              <g key={d.id} className="flow-dot" style={{ animationDelay: `${420 + (i % 60) * 9}ms` }} onClick={() => onOpenTx(d.tx)}>
+              <g key={d.id} className="flow-dot" style={{ animationDelay: `${420 + (i % 60) * 9}ms` }} onClick={() => onPickTx(d.tx, d.node)}>
                 <title>{`${d.tx.merchant} · ${money(d.value)}`}</title>
                 <circle cx={d.x} cy={d.y} r={d.r + 4} fill="transparent" />
                 <circle cx={d.x} cy={d.y} r={d.r} fill={colorVar(d.color)} />
+                {picked === d.tx.id && <circle cx={d.x} cy={d.y} r={d.r + 3.5} fill="none" stroke="var(--ink)" strokeWidth="1.5" />}
               </g>
             ))}
           </g>

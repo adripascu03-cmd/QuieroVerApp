@@ -5,7 +5,8 @@ import { fitsSign, makeCategorizer } from '../shared/categorize.ts';
 import { defaultCategories } from '../shared/defaults.ts';
 import { cleanMerchant, normalize, parseAmount } from '../shared/text.ts';
 import type { Category, Rule, SyncDoc, Tx } from '../shared/types.ts';
-import { indexCategories, spendingPace, summarizeMonth } from '../src/lib/stats.ts';
+import { balanceAt, isAnchor } from '../src/lib/balance.ts';
+import { NONE_ID, groupOf, indexCategories, kindOf, spendingPace, summarizeMonth } from '../src/lib/stats.ts';
 
 interface Env {
   DB: D1Database;
@@ -362,6 +363,23 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     const s = summarizeMonth(txs, idx, month);
     const pace = spendingPace(txs, idx, month, now.date);
     const budget = idx.groups.reduce((a, g) => a + (g.kind === 'expense' && g.budget ? g.budget : 0), 0);
+    // cuántos pagos hay en cada grupo: el widget dibuja un punto por cada uno
+    const counts = new Map<string, number>();
+    for (const t of txs) {
+      if (!t.date.startsWith(month) || kindOf(idx, t) !== 'expense' || t.amount >= 0) continue;
+      const id = groupOf(idx, t.categoryId)?.id ?? NONE_ID;
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    // el saldo, si en la app se ha dicho cuánto hay en la cuenta
+    let balance: { now: number; monthStart: number } | null = null;
+    const saved = await env.DB.prepare(`SELECT data FROM docs WHERE kind = 'setting' AND id = 'balanceAnchor' AND deleted = 0`).first<{ data: string }>();
+    const anchor = saved ? (JSON.parse(saved.data) as { value?: unknown }).value : null;
+    if (isAnchor(anchor)) {
+      const before = `${prevMonth(month, 1)}-31`;
+      const from = anchor.date < before ? anchor.date : before;
+      const since = (await loadDocs<Tx>(env, 'tx', `AND deleted = 0 AND json_extract(data, '$.date') >= ?`, from)).map((r) => r.data);
+      balance = { now: balanceAt(since, anchor, now.date), monthStart: balanceAt(since, anchor, before) };
+    }
     const recent = txs
       .filter((t) => t.date.startsWith(month))
       .sort((a, b) => (a.date + (a.time ?? '') < b.date + (b.time ?? '') ? 1 : -1))
@@ -372,9 +390,10 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
       spent: s.expense, income: s.income, net: s.net,
       today: s.daily[Number(now.date.slice(8)) - 1] ?? 0,
       projected: pace.projected, deltaVsPrevious: pace.deltaVsPrevious,
-      budget: budget || null, uncategorized: s.uncategorized,
+      budget: budget || null, uncategorized: s.uncategorized, balance,
       groups: s.groups.filter((g) => g.amount > 0).map((g) => ({
-        name: g.name, amount: g.amount, share: g.share, color: HEX_LIGHT[g.color] ?? HEX_LIGHT[0], colorDark: HEX_DARK[g.color] ?? HEX_DARK[0],
+        name: g.name, amount: g.amount, share: g.share, count: counts.get(g.id) ?? 0,
+        color: HEX_LIGHT[g.color] ?? HEX_LIGHT[0], colorDark: HEX_DARK[g.color] ?? HEX_DARK[0],
       })),
       recent,
     });
@@ -400,7 +419,8 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   if (path === '/tokens' && method === 'GET') {
     const { results } = await env.DB.prepare('SELECT id, label, scope, created_at, last_used_at FROM tokens ORDER BY created_at DESC')
       .all<{ id: string; label: string; scope: Scope; created_at: number; last_used_at: number | null }>();
-    return json({ ok: true, tokens: results.map((t) => ({ id: t.id, label: t.label, scope: t.scope, createdAt: t.created_at, lastUsedAt: t.last_used_at })) });
+    // `current` dice cuál es la sesión de quien pregunta, para no dejarle cerrarse a sí mismo por error
+    return json({ ok: true, current: who.id, tokens: results.map((t) => ({ id: t.id, label: t.label, scope: t.scope, createdAt: t.created_at, lastUsedAt: t.last_used_at })) });
   }
 
   if (path === '/tokens' && method === 'POST') {

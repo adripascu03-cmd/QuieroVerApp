@@ -1,11 +1,13 @@
-import { Target } from 'lucide-react';
+import { Target, Wallet } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { parseAmount } from '../../shared/text.ts';
 import { Meter } from '../charts/Bars.tsx';
 import { ChartCard } from '../charts/ChartCard.tsx';
 import { ForecastChart } from '../charts/ForecastChart.tsx';
-import { AnalysisTabs, Button, Card, CatChip, Counter, EmptyState, Field, Sheet, inputClass } from '../components/ui.tsx';
+import { BalanceSheet, useAnchor } from '../components/BalanceSheet.tsx';
+import { Button, Card, CatChip, Counter, EmptyState, Field, Sheet, inputClass } from '../components/ui.tsx';
 import { useApp } from '../lib/app.tsx';
+import { balanceAt, monthBalance } from '../lib/balance.ts';
 import { useData, useSetting } from '../lib/data.tsx';
 import { addMonths, currentMonth, today } from '../lib/dates.ts';
 import { money, money0, moneySigned, monthLabel, monthName, pct, plainAmount } from '../lib/format.ts';
@@ -24,14 +26,19 @@ export function Ahorro() {
   const startingBalance = useSetting<number>('startingBalance', 0);
   const [cut, setCut] = useState(0);
   const [editing, setEditing] = useState(false);
+  const [settingBalance, setSettingBalance] = useState(false);
+  const anchor = useAnchor();
   const now = today();
   const month = currentMonth();
 
-  const base = useMemo(() => forecast(txs, idx, now, { startingBalance }), [txs, idx, now, startingBalance]);
+  // con tu saldo real, la línea son los saldos de verdad de cada fin de mes
+  const balanceOf = useMemo(() => (anchor ? (d: string) => balanceAt(txs, anchor, d) : undefined), [txs, anchor]);
+  const base = useMemo(() => forecast(txs, idx, now, { startingBalance, balanceOf }), [txs, idx, now, startingBalance, balanceOf]);
   const adjusted = useMemo(
-    () => (cut ? forecast(txs, idx, now, { startingBalance, adjust: cut * 100 }) : base),
-    [txs, idx, now, startingBalance, cut, base],
+    () => (cut ? forecast(txs, idx, now, { startingBalance, balanceOf, adjust: cut * 100 }) : base),
+    [txs, idx, now, startingBalance, balanceOf, cut, base],
   );
+  const thisBalance = useMemo(() => monthBalance(txs, idx, month, now, anchor), [txs, idx, month, now, anchor]);
   const recurring = useMemo(() => detectRecurring(txs, idx, month), [txs, idx, month]);
   const thisMonth = useMemo(() => summarizeMonth(txs, idx, month), [txs, idx, month]);
   const budgets = idx.groups.filter((g) => g.kind === 'expense' && g.budget);
@@ -61,18 +68,37 @@ export function Ahorro() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3">
-        <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em]">Ahorro</h1>
-        <AnalysisTabs current="ahorro" />
-      </div>
+      <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em]">Ahorro</h1>
 
       <div className="grid gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-5">
-          <span className="label">Ahorras de media al mes</span>
-          <p className="text-[52px] leading-none font-semibold tracking-[-0.03em]" aria-label={moneySigned(base.avgNet)}>
-            <Counter value={base.avgNet} format={moneySigned} />
-          </p>
-          <p className="text-[13.5px] text-ink-2">{basisText}</p>
+          {anchor ? (
+            <>
+              <span className="label">Tienes ahora</span>
+              <p className="text-[52px] leading-none font-semibold tracking-[-0.03em]" aria-label={money(base.current)}>
+                <Counter value={base.current} format={money0} />
+              </p>
+              <p className="text-[14px] leading-snug text-ink-2">
+                Empezaste {monthName(month)} con <strong className="font-semibold text-ink">{money0(thisBalance.start)}</strong>
+                {thisBalance.end !== thisBalance.start && <>; desde entonces, <strong className="font-semibold text-ink">{signed0(thisBalance.end - thisBalance.start)}</strong></>}.
+                {' '}De media ahorras <strong className="font-semibold text-ink">{signed0(base.avgNet)}</strong> al mes.
+              </p>
+              <button type="button" onClick={() => setSettingBalance(true)} className="self-start text-[13px] font-semibold underline underline-offset-2">
+                Corregir mi saldo
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="label">Ahorras de media al mes</span>
+              <p className="text-[52px] leading-none font-semibold tracking-[-0.03em]" aria-label={moneySigned(base.avgNet)}>
+                <Counter value={base.avgNet} format={moneySigned} />
+              </p>
+              <p className="text-[13.5px] text-ink-2">{basisText}</p>
+              <Button size="sm" className="self-start" onClick={() => setSettingBalance(true)}>
+                <Wallet size={15} aria-hidden="true" /> Poner mi saldo de hoy
+              </Button>
+            </>
+          )}
           {base.basis.length > 1 && (
             <dl className="flex flex-col gap-1.5 text-[14px]">
               {base.basis.map((p) => (
@@ -94,16 +120,16 @@ export function Ahorro() {
         <ChartCard
           className="lg:col-span-7"
           title={goal ? goal.name : 'Hacia dónde vas'}
-          subtitle={goalSentence(goal, eta, base.current, inYear, month)}
+          subtitle={goalSentence(goal, eta, base.current, inYear, month, Boolean(anchor))}
           table={{
-            headers: ['Mes', 'Ahorro acumulado', ''],
+            headers: ['Mes', anchor ? 'Saldo' : 'Ahorro acumulado', ''],
             rows: [
               ...adjusted.history.map((p) => [monthLabel(p.month), money(p.total), 'real']),
               ...adjusted.projection.map((p) => [monthLabel(p.month), money(p.total), 'previsto']),
             ],
           }}
         >
-          <ForecastChart history={adjusted.history} projection={adjusted.projection} goal={goal?.amount ?? null} />
+          <ForecastChart history={adjusted.history} projection={adjusted.projection} goal={goal?.amount ?? null} real={Boolean(anchor)} />
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" onClick={() => setEditing(true)}>
               <Target size={15} aria-hidden="true" /> {goal ? 'Cambiar meta' : 'Ponerme una meta'}
@@ -200,10 +226,14 @@ export function Ahorro() {
         </Card>
       </div>
 
-      {editing && <GoalSheet goal={goal} startingBalance={startingBalance} onClose={() => setEditing(false)} />}
+      {editing && <GoalSheet goal={goal} onClose={() => setEditing(false)} />}
+      {settingBalance && <BalanceSheet onClose={() => setSettingBalance(false)} />}
     </div>
   );
 }
+
+/** Con signo y sin céntimos: «+301 €». */
+const signed0 = (cents: number) => moneySigned(Math.round(cents / 100) * 100).replace(',00', '');
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -214,18 +244,17 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function goalSentence(goal: Goal | null, eta: number | null, current: number, inYear: number, month: string): string {
-  if (!goal) return `A este ritmo, dentro de un año tendrás ${money0(inYear)} ahorrados.`;
+function goalSentence(goal: Goal | null, eta: number | null, current: number, inYear: number, month: string, real: boolean): string {
+  if (!goal) return real ? `A este ritmo, dentro de un año tendrás ${money0(inYear)}.` : `A este ritmo, dentro de un año tendrás ${money0(inYear)} ahorrados.`;
   if (current >= goal.amount) return `Meta de ${money0(goal.amount)} conseguida.`;
   if (eta === null) return `Meta: ${money0(goal.amount)}. Al ritmo actual no se alcanza: ahora mismo no estás ahorrando.`;
   const when = monthLabel(addMonths(month, eta)).toLowerCase();
   return `Meta: ${money0(goal.amount)}. A este ritmo la alcanzas en ${when} (${eta} ${eta === 1 ? 'mes' : 'meses'}).`;
 }
 
-function GoalSheet({ goal, startingBalance, onClose }: { goal: Goal | null; startingBalance: number; onClose: () => void }) {
+function GoalSheet({ goal, onClose }: { goal: Goal | null; onClose: () => void }) {
   const [name, setName] = useState(goal?.name ?? '');
   const [amount, setAmount] = useState(goal ? plainAmount(goal.amount) : '');
-  const [start, setStart] = useState(startingBalance ? plainAmount(startingBalance) : '');
   const [error, setError] = useState('');
 
   const save = async () => {
@@ -235,7 +264,6 @@ function GoalSheet({ goal, startingBalance, onClose }: { goal: Goal | null; star
       return;
     }
     await setSetting('goal', { name: name.trim() || 'Mi meta', amount: cents });
-    await setSetting('startingBalance', Math.max(0, parseAmount(start) ?? 0));
     onClose();
   };
 
@@ -257,9 +285,6 @@ function GoalSheet({ goal, startingBalance, onClose }: { goal: Goal | null; star
         </Field>
         <Field label="Cuánto quieres reunir (€)">
           {(id) => <input id={id} inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setError(''); }} placeholder="10000" className={inputClass} />}
-        </Field>
-        <Field label="Cuánto tienes ya ahorrado (€)" hint="Lo que tenías antes del primer movimiento que hay en la app. Si lo dejas vacío se cuenta desde cero.">
-          {(id) => <input id={id} inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} placeholder="0" className={inputClass} />}
         </Field>
         {error && <p role="alert" className="rounded-ctl bg-crit-wash px-3 py-2 text-[13.5px] text-crit-ink">{error}</p>}
       </div>

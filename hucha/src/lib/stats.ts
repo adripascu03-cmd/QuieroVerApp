@@ -364,9 +364,13 @@ export function forecast(
   txs: Tx[],
   idx: CatIndex,
   todayISO: string,
-  opts: { horizon?: number; basisMonths?: number; adjust?: number; startingBalance?: number } = {},
+  opts: {
+    horizon?: number; basisMonths?: number; adjust?: number; startingBalance?: number;
+    /** Saldo real al acabar un día. Si se da, el histórico son saldos de verdad y no una suma desde cero. */
+    balanceOf?: (date: string) => number;
+  } = {},
 ): Forecast {
-  const { horizon = 12, basisMonths = 6, adjust = 0, startingBalance = 0 } = opts;
+  const { horizon = 12, basisMonths = 6, adjust = 0, startingBalance = 0, balanceOf } = opts;
   const thisMonth = monthOf(todayISO);
   const alive = txs.filter((t) => !t.deleted);
   const first = alive.reduce((min, t) => (t.date < min ? t.date : min), todayISO);
@@ -389,8 +393,13 @@ export function forecast(
   const avgNet = avgIncome - avgExpense;
 
   let acc = startingBalance;
-  const history = points.map((p) => ({ month: p.month, total: (acc += p.net) }));
-  const current = acc;
+  const history = points.map((p) => {
+    acc += p.net;
+    if (!balanceOf) return { month: p.month, total: acc };
+    const end = `${p.month}-${String(daysInMonth(p.month)).padStart(2, '0')}`;
+    return { month: p.month, total: balanceOf(end < todayISO ? end : todayISO) };
+  });
+  const current = history[history.length - 1]?.total ?? startingBalance;
 
   const projection: { month: string; total: number }[] = [];
   let future = current;

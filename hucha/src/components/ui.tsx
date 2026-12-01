@@ -1,7 +1,6 @@
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useApp } from '../lib/app.tsx';
 import { addMonths, currentMonth } from '../lib/dates.ts';
 import { monthLabel } from '../lib/format.ts';
 import { iconFor, onSeriesVar, seriesVar } from '../lib/icons.ts';
@@ -36,6 +35,18 @@ export function IconButton({
       {...rest}
     >
       {children}
+    </button>
+  );
+}
+
+/** Añadir un movimiento a mano: un anillo con un más, junto al título de la pantalla. */
+export function AddButton({ onClick, className = '' }: { onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button" onClick={onClick} aria-label="Añadir movimiento" title="Añadir movimiento"
+      className={`inline-grid size-9 shrink-0 place-items-center rounded-full border-[1.5px] border-ink transition-[background,color,transform] hover:bg-inverse hover:text-on-inverse active:scale-95 ${className}`}
+    >
+      <Plus size={18} strokeWidth={1.8} aria-hidden="true" />
     </button>
   );
 }
@@ -137,19 +148,6 @@ export function Segmented<T extends string>({
           {o.label}
         </button>
       ))}
-    </div>
-  );
-}
-
-/** En el móvil, Análisis y Ahorro comparten sitio en la barra: estas pestañas pasan de uno a otro. */
-export function AnalysisTabs({ current }: { current: 'analisis' | 'ahorro' }) {
-  const { go } = useApp();
-  return (
-    <div className="self-start">
-      <Segmented
-        label="Sección" value={current} onChange={(v) => go(v)}
-        options={[{ value: 'analisis', label: 'El mes' }, { value: 'ahorro', label: 'Ahorro' }]}
-      />
     </div>
   );
 }

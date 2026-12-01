@@ -108,7 +108,7 @@ export function buildInsights(txs: Tx[], idx: CatIndex, month: string, todayISO:
       id: 'pace', tone: less ? 'good' : 'warn', icon: less ? 'TrendingUp' : 'Flame',
       title: `${money0(Math.abs(pace.deltaVsPrevious))} ${less ? 'menos' : 'más'} que en ${prevName}`,
       body: `A estas mismas alturas del mes.${pace.projected !== null ? ` Si sigues así cerrarás en torno a ${money0(pace.projected)}.` : ''}`,
-      action: { label: 'Ver el ritmo', route: 'analisis' },
+      action: { label: 'Ver el mes', route: 'analisis' },
     });
   }
 

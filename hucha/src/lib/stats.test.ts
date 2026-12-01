@@ -83,6 +83,14 @@ describe('forecast', () => {
     expect(f.projection[0]).toEqual({ month: '2026-12', total: 205700 + 102000 });
     expect(f.projection.length).toBe(3);
   });
+  it('con el saldo real, el histórico son los saldos de cada fin de mes y se proyecta desde hoy', () => {
+    const asked: string[] = [];
+    const real = forecast(data, idx, '2026-11-10', { horizon: 2, balanceOf: (d) => { asked.push(d); return d === '2026-10-31' ? 500000 : 560000; } });
+    expect(asked).toEqual(['2026-10-31', '2026-11-10']); // un mes cerrado se mira en su último día; el mes en curso, hoy
+    expect(real.history.map((h) => h.total)).toEqual([500000, 560000]);
+    expect(real.current).toBe(560000);
+    expect(real.projection[0].total).toBe(560000 + real.avgNet);
+  });
   it('monthsToGoal', () => {
     expect(monthsToGoal(1000, 5000, 1000)).toBe(4);
     expect(monthsToGoal(1000, 5000, 0)).toBeNull();
