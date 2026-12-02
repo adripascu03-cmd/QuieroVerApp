@@ -682,6 +682,10 @@ function WidgetCard({ keys }: { keys: Keys }) {
         </Step>
         <Step n={5}>
           <p>Mantén pulsado el widget nuevo → <B>Editar widget</B> → en «Script» elige <B>Hucha</B>. Listo: iOS lo refresca solo cada 15 a 30 minutos.</p>
+          <p className="text-[13px] text-ink-2">
+            Hay dos dibujos. De serie salen las bolitas en un hilo. Si en esa misma pantalla escribes <K>hilos</K> en el campo «Parameter», sale el abanico de hilos.
+            Puedes poner dos widgets, uno de cada.
+          </p>
         </Step>
       </ol>
       <KeyList keys={keys} scope="read" />

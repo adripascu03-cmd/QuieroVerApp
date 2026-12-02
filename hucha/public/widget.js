@@ -16,8 +16,11 @@ const pantalla = Device.screenSize();
 const altoPantalla = Math.max(pantalla.width, pantalla.height);
 const talla = TALLAS.find((t) => altoPantalla >= t[0]) || TALLAS[TALLAS.length - 1];
 const MARGEN = 16;
-// "fila": las bolitas ensartadas en un hilo, de mayor a menor. "abanico": los hilos que se abren hacia cada grupo.
-const ESTILO = "fila";
+// Dos dibujos a elegir. "fila": las bolitas ensartadas en un hilo, de mayor a menor (el de serie).
+// "abanico": los hilos que se abren hacia cada grupo. Se elige en cada widget: al editarlo en la pantalla
+// de inicio, en el campo «Parameter» se escribe «hilos» (o «abanico») para el segundo.
+const pedido = String((typeof args !== "undefined" && args.widgetParameter) || "").toLowerCase();
+const ESTILO = /hilo|abanico/.test(pedido) ? "abanico" : "fila";
 const ALTO = talla[1] - MARGEN * 2 - 2;       // alto útil, igual en el pequeño y en el mediano
 const ANCHO_MEDIANO = talla[2] - MARGEN * 2 - 2;
 

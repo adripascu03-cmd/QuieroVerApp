@@ -18,6 +18,8 @@ Si prefieres hacerlo a mano, el programa es [widget-scriptable.js](widget-script
 
 El widget enseña lo gastado en el mes y lo de hoy, y debajo un hilo con una bolita por grupo de gasto, de mayor a menor; el anillo del final es lo que te queda sin gastar. El mediano añade los tres grupos que más pesan y lo que hay en la cuenta (si has anotado tu saldo en la app). iOS decide cada cuánto lo refresca (suele ser cada 15–30 minutos).
 
+**Dos dibujos a elegir.** De serie salen las bolitas en un hilo. Para el abanico de hilos (una barra arriba y un hilo hacia cada grupo), mantén pulsado el widget → **Editar widget** → en el campo **Parameter** escribe `hilos`. Se elige en cada widget, así que puedes tener los dos a la vez.
+
 **Se actualiza solo.** Lo que pegas en Scriptable es un programa muy corto que descarga el dibujo de tu propia Hucha cada vez que el widget se refresca. Cuando la app mejora el widget, te llega sin volver a pegar nada. Si no hay conexión, usa la última copia.
 
 **No se mueve ni se toca por dentro.** iOS solo deja que un widget sea una imagen fija que se renueva cada rato; no admite animaciones (los puntos recorriendo los hilos, como en la app) ni botones propios en este tipo de widget. Al tocarlo se abre la app.
