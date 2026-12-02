@@ -38,7 +38,7 @@ h1,h2,p{margin:0}
 .cab{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-block:14px 8px}
 .marca{min-width:0}
 h1{font:800 31px/.9 var(--palo);font-stretch:66%;letter-spacing:-.005em}
-.cuenta{margin-top:5px;font:400 10.5px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--gris);white-space:nowrap}
+.cuenta{margin-top:6px;font:400 10.5px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--gris);white-space:nowrap}
 .vistas{display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--suelo-2);border:1px solid var(--raya);flex:none}
 .vistas button{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 11px;border-radius:999px;font:600 12.5px/1 var(--palo);color:var(--gris)}
 .vistas button[aria-selected="true"]{background:var(--tinta);color:var(--suelo)}
@@ -59,11 +59,11 @@ h1{font:800 31px/.9 var(--palo);font-stretch:66%;letter-spacing:-.005em}
 .objs{position:absolute;inset:0;pointer-events:none}
 .objs.pila{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 10%,#000 90%,transparent);mask-image:linear-gradient(180deg,transparent 0,#000 10%,#000 90%,transparent)}
 .objs.estante{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent)}
-.objs.cajon{-webkit-mask-image:linear-gradient(to top right,transparent 0,#000 16%,#000 76%,transparent 97%);mask-image:linear-gradient(to top right,transparent 0,#000 16%,#000 76%,transparent 97%)}
-.obj{position:absolute;left:0;top:0;transform-style:preserve-3d;will-change:transform;
-  transition:opacity .24s ease, translate .24s ease}
+.obj{position:absolute;left:0;top:0;transition:opacity .24s ease, translate .24s ease}
 .obj.sale{opacity:0!important;translate:0 -30px}
-.suelo-linea{position:absolute;left:0;right:0;height:1px;background:var(--raya);pointer-events:none}
+.hoja{position:absolute;left:0;top:0;transform-style:preserve-3d}
+.suelo-linea{position:absolute;left:0;right:0;height:18px;border-top:1px solid var(--raya);pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,0,.07),rgba(0,0,0,0))}
 
 .rueda{position:absolute;inset:0;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;outline-offset:-3px}
 .rueda::-webkit-scrollbar{display:none}
@@ -76,10 +76,12 @@ h1{font:800 31px/.9 var(--palo);font-stretch:66%;letter-spacing:-.005em}
 
 /* Portadas: dibujadas por código, cada tipo con su forma */
 .cv{position:absolute;inset:0;overflow:hidden;border-radius:2px;background:var(--a);color:var(--b);
-  box-shadow:0 calc(var(--f,0)*16px) calc(var(--f,0)*38px) rgba(0,0,0,calc(var(--f,0)*.3))}
+  box-shadow:0 calc(var(--f,0)*5px) calc(var(--f,0)*13px) rgba(0,0,0,calc(var(--f,0)*.2))}
 .cv::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
-  background:linear-gradient(100deg,rgba(255,255,255,.17),rgba(255,255,255,0) 26%,rgba(0,0,0,0) 72%,rgba(0,0,0,.1))}
+  background:linear-gradient(100deg,rgba(255,255,255,.07),rgba(255,255,255,0) 30%,rgba(0,0,0,0) 74%,rgba(0,0,0,.06)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
 .cv::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:#000;opacity:var(--som,0)}
+.cv .tx{opacity:var(--txt,1)}
 .cv .ti{display:block;font-weight:800;line-height:.94;text-wrap:balance}
 .cv .cond{font-family:var(--palo);font-stretch:62%;text-transform:uppercase}
 .cv .ancha{font-family:var(--palo);font-stretch:125%;text-transform:uppercase;letter-spacing:.01em;line-height:1}
@@ -89,9 +91,11 @@ h1{font:800 31px/.9 var(--palo);font-stretch:66%;letter-spacing:-.005em}
 .t-marco{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:15% 13%;gap:7%}
 .t-marco .fil{position:absolute;inset:5%;border:1px solid currentColor;opacity:.5}
 .t-marco .rombo{width:7%;aspect-ratio:1;background:var(--c);transform:rotate(45deg);flex:none}
+.t-marco .au{font-family:var(--serif);font-style:italic;font-weight:500;text-transform:none;letter-spacing:0}
 
 .t-bloque{padding:9%;display:flex;flex-direction:column;gap:5%;
-  background:radial-gradient(circle at 80% 114%,var(--c) 0 47%,transparent 47.4%),var(--a)}
+  background:radial-gradient(circle at 80% 114%,var(--c) 0,var(--c) var(--rc,47%),transparent calc(var(--rc,47%) + .4%)),var(--a)}
+.t-bloque .au{font-family:var(--palo);font-weight:700;font-stretch:100%;letter-spacing:.05em}
 
 .t-franja{display:flex;flex-direction:column;justify-content:center}
 .t-franja .au{position:absolute;left:9%;right:9%;top:8%}
@@ -104,64 +108,63 @@ h1{font:800 31px/.9 var(--palo);font-stretch:66%;letter-spacing:-.005em}
 .t-cartel .pie{position:relative;background:var(--b);color:var(--a);padding:8% 9% 9%;display:flex;flex-direction:column;gap:6px}
 
 .t-rayas{display:flex;flex-direction:column;justify-content:flex-end;
-  background:repeating-linear-gradient(118deg,var(--c) 0 7%,var(--a) 7% 14%)}
+  background:repeating-linear-gradient(118deg,var(--c) 0,var(--c) 6.8%,var(--a) 7.2%,var(--a) 13.8%,var(--c) 14.2%)}
 .t-rayas .pie{background:var(--a);padding:9%;display:flex;flex-direction:column;gap:6px}
 .t-rayas .serif{font-style:italic}
 
 .t-video{display:flex;flex-direction:column;justify-content:space-between;padding:6% 5.5%;
-  background:radial-gradient(58% 82% at 88% 18%,var(--c),transparent 70%),
-             radial-gradient(60% 80% at 100% 100%,color-mix(in srgb,var(--b) 26%,var(--a)),transparent 72%),var(--a)}
-.t-video .ti{max-width:74%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.t-video .dur{position:absolute;right:5%;bottom:7%;background:#111;color:#fff;font:500 var(--tm) /1 var(--mono);padding:.35em .5em;border-radius:3px}
+  background:radial-gradient(circle at 100% 100%,var(--b) 0,var(--b) calc(var(--r)*.46),var(--c) calc(var(--r)*.46 + .6px),var(--c) var(--r),transparent calc(var(--r) + .6px)),var(--a)}
+.t-video .ti{max-width:66%}
+.t-video .dur{position:absolute;right:4.5%;bottom:7%;color:var(--a);font:500 var(--tm)/1 var(--mono)}
 
 .t-pod{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;
-  background:repeating-radial-gradient(circle at 80% 78%,var(--c) 0 5.5%,var(--a) 5.5% 11%)}
+  background:repeating-radial-gradient(circle at 80% 78%,var(--c) 0,var(--c) 5.3%,var(--a) 5.7%,var(--a) 10.8%,var(--c) 11.2%)}
 .t-pod .prog{background:var(--b);color:var(--a);padding:7% 8% 6%;max-width:86%}
 .t-pod .ep{background:var(--a);color:var(--b);padding:5% 7%;max-width:82%;font:600 var(--tm)/1.15 var(--palo);font-stretch:88%}
 
-/* El canto con el nombre (pila) */
-.canto{position:absolute;left:0;right:0;height:22px;display:flex;align-items:center;justify-content:center;gap:.45em;padding:0 9px;
-  background:var(--a);color:var(--b);font:800 11.5px/1 var(--palo);font-stretch:82%;white-space:nowrap;overflow:hidden;
-  -webkit-backface-visibility:hidden;backface-visibility:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.18)}
-.canto b{font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.canto span{font-weight:400;opacity:.82;min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 2 auto}
-.canto.abajo{top:100%;transform-origin:50% 0;transform:rotateX(-90deg)}
-.canto.arriba{bottom:100%;transform-origin:50% 100%;transform:rotateX(90deg)}
+/* El canto con el nombre (pila): una tira plana pegada al borde de cada cosa tumbada */
+.canto{position:absolute;left:0;top:0;height:22px;display:flex;align-items:center;justify-content:center;gap:.5em;padding:0 10px;
+  background:var(--a);color:var(--b);font:800 12px/1 var(--palo);font-stretch:84%;white-space:nowrap;overflow:hidden;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.2)}
+.canto b{flex:0 0 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.canto span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:400;opacity:.8}
 
 /* El lomo (estante) */
 .lomo{position:absolute;right:100%;top:0;height:100%;transform-origin:100% 50%;transform:rotateY(-90deg);
-  background:var(--a);color:var(--b);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:9px 0 8px;overflow:hidden;
+  background:var(--a);color:var(--b);display:flex;justify-content:center;padding:11px 0;overflow:hidden;
   -webkit-backface-visibility:hidden;backface-visibility:hidden}
 .lomo::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(90deg,rgba(0,0,0,.2),rgba(0,0,0,0) 34%,rgba(255,255,255,0) 66%,rgba(255,255,255,.16))}
-.lomo b{writing-mode:vertical-rl;font:800 var(--tl,11px)/1 var(--palo);font-stretch:72%;text-transform:uppercase;letter-spacing:.03em;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:80%}
-.lomo i{width:44%;aspect-ratio:1;border-radius:50%;background:var(--c);flex:none}
+  background:linear-gradient(90deg,rgba(0,0,0,.16),rgba(0,0,0,0) 34%,rgba(255,255,255,0) 68%,rgba(255,255,255,.12))}
+.lomo b{writing-mode:vertical-rl;font:800 11px/1 var(--palo);font-stretch:74%;text-transform:uppercase;letter-spacing:.04em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:100%}
 
 /* El filo (cajón) */
-.filo{position:absolute;left:100%;bottom:0;height:100%;width:var(--g);transform-origin:0 100%;transform:skewY(-45deg);
+.filo{position:absolute;left:100%;bottom:0;height:100%;width:calc(var(--g)*var(--gf,1));transform-origin:0 100%;transform:skewY(-45deg);
   background:color-mix(in srgb,var(--a) 68%,#000)}
 
 /* Ficha de lo que tienes delante */
-.ficha{position:relative;padding-block:11px 12px;background:var(--ficha);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--raya)}
-.clase{font:400 10.5px/1.2 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--gris)}
-.ficha h2{margin-top:3px;font:700 21px/1.15 var(--palo);font-stretch:84%;letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.autor{margin-top:1px;font-size:14px;color:var(--gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.acciones{display:flex;align-items:center;gap:8px;margin-top:9px}
-.paso{width:44px;height:44px;border-radius:50%;border:1px solid var(--raya);display:grid;place-items:center}
+.ficha{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;height:104px;padding-block:4px 14px}
+.texto{min-width:0}
+.clase{font:400 10.5px/1.2 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ficha h2{margin-top:3px;font:700 20px/1.1 var(--palo);font-stretch:84%;letter-spacing:-.005em;text-wrap:balance;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.autor{margin-top:2px;font-size:13.5px;color:var(--gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acciones{display:flex;align-items:center;gap:8px}
+.paso{width:44px;height:44px;border-radius:50%;border:1px solid var(--raya);display:none;place-items:center}
 .paso svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .paso:disabled{opacity:.35;cursor:default}
-.indice{font:400 12px/1 var(--mono);color:var(--gris);font-variant-numeric:tabular-nums;margin-left:4px}
-.principal{margin-left:auto;min-height:44px;padding:0 20px;border-radius:999px;background:var(--acento);color:var(--sobre-acento);font:700 15px/1 var(--palo)}
+.indice{display:none;font:400 12px/1 var(--mono);color:var(--gris);font-variant-numeric:tabular-nums;margin:0 6px 0 2px}
+@media (hover:hover) and (pointer:fine){ .paso{display:grid} .indice{display:inline} }
+.principal{min-height:46px;padding:0 20px;border-radius:999px;background:var(--tinta);color:var(--suelo);font:700 15px/1 var(--palo);white-space:nowrap}
 .principal:active{transform:scale(.97)}
 .tostada{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);
-  padding:9px 9px 9px 15px;border-radius:999px;background:var(--tinta);color:var(--suelo);font-size:13.5px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.22)}
-.tostada span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  min-height:44px;padding:7px 9px 7px 16px;border-radius:999px;background:var(--tinta);color:var(--suelo);font-size:13.5px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.22);z-index:5}
+.tostada span{min-width:0;overflow:hidden;text-overflow:ellipsis;padding-right:7px}
 .tostada button{flex:none;min-height:30px;padding:0 12px;border-radius:999px;background:var(--suelo);color:var(--tinta);font-weight:700;font-size:13px}
 
 @media (min-width:700px){
   h1{font-size:38px}
-  .ficha h2{font-size:24px}
+  .ficha h2{font-size:23px}
 }
 @media (prefers-reduced-motion: reduce){ .obj{transition:none} }
 </style>
@@ -195,9 +198,11 @@ h1{font:800 31px/.9 var(--palo);font-stretch:66%;letter-spacing:-.005em}
   </section>
 
   <footer class="ficha borde" id="ficha">
-    <p class="clase" id="f-clase"></p>
-    <h2 id="f-titulo"></h2>
-    <p class="autor" id="f-autor"></p>
+    <div class="texto">
+      <p class="clase" id="f-clase"></p>
+      <h2 id="f-titulo"></h2>
+      <p class="autor" id="f-autor"></p>
+    </div>
     <div class="acciones">
       <button type="button" class="paso" id="b-ant" aria-label="Anterior"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4L6 9l5 5"/></svg></button>
       <button type="button" class="paso" id="b-sig" aria-label="Siguiente"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5"/></svg></button>
@@ -254,19 +259,18 @@ var COSAS = [
   {id:'imprenta',   t:'pod',   ti:'La última imprenta del barrio', au:'Oficios', meta:'51 min'},
   {id:'amanecer',   t:'peli',  ti:'Amanecer', au:'F. W. Murnau', meta:'1927 · 1 h 34 min', anio:'1927'}
 ];
-/* fondo, tinta, acento: los dos primeros siempre contrastan */
+/* fondo, tinta, acento: los dos primeros siempre contrastan. El orden alterna claros, vivos y oscuros,
+   y cada cosa toma la paleta que le toca por turno: dos vecinas nunca comparten color. */
 var PALETAS = [
-  ['#E4472B','#FFF3DF','#1B1B1B'], ['#1B3358','#F1F7EC','#E8483F'], ['#F0BE3E','#1A1A1A','#D2283C'],
-  ['#0C6B4E','#F5EFDF','#FFB400'], ['#2A2C40','#EDF1F4','#EF8354'], ['#F4E9DA','#21223A','#DE6F52'],
-  ['#5C1040','#FFE4D6','#FB8B24'], ['#2F6FE8','#FDFDFD','#FFC21A'], ['#141414','#F4F4F4','#FF5D8F'],
-  ['#C6D4DE','#1D2023','#EE4E4E'], ['#FF9A1F','#2B1D2E','#FFF6E5'], ['#13203B','#FCA311','#E6E6E6'],
-  ['#D6E1DA','#3B3E58','#7CAD95'], ['#6A5677','#FFE8D6','#E3666B'], ['#F26B8A','#2A1525','#FFE27A'],
-  ['#0F4C5C','#F6EFE0','#E36414']
+  ['#E4472B','#FFF3DF','#1B1B1B'], ['#D6E1DA','#3B3E58','#7CAD95'], ['#1B3358','#F1F7EC','#E8483F'], ['#F0BE3E','#1A1A1A','#D2283C'],
+  ['#7A3FB0','#FFF1DC','#FFC857'], ['#C6D4DE','#1D2023','#EE4E4E'], ['#0C6B4E','#F5EFDF','#FFB400'], ['#F26B8A','#2A1525','#FFE27A'],
+  ['#141414','#F4F4F4','#FF5D8F'], ['#FF9A1F','#2B1D2E','#FFF6E5'], ['#2F6FE8','#FDFDFD','#FFC21A'], ['#F4E9DA','#21223A','#DE6F52'],
+  ['#8C2F39','#FFE9D6','#F2B441'], ['#C9DD52','#1F2A14','#F15B2A'], ['#0F4C5C','#F6EFE0','#E36414'], ['#EFEFEA','#C8321F','#1B1B1B']
 ];
 function hash(s){ var h=2166136261; for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
-COSAS.forEach(function(c){
+COSAS.forEach(function(c, i){
   c.h = hash(c.id);
-  c.pal = PALETAS[c.h % PALETAS.length];
+  c.pal = PALETAS[i % PALETAS.length];
   var k = (c.h>>>5) % 3;
   c.pl = c.t==='video' ? 'video' : c.t==='pod' ? 'pod' : c.t==='libro' ? ['marco','bloque','franja'][k] : ['cartel','rayas','bloque'][k];
 });
@@ -287,47 +291,47 @@ function portada(c, w, h){
   var larga = 1; c.ti.split(/\s+/).forEach(function(p){ if(p.length>larga) larga=p.length; });
   switch(c.pl){
     case 'marco':
-      return '<div class="cv t-marco"><i class="fil"></i><span class="au" '+mono+'>'+au+'</span>'+
-        '<b class="ti serif" style="font-size:'+cuerpo(c.ti,w*.72,.5,1.25)+'px">'+ti+'</b><i class="rombo"></i></div>';
+      return '<div class="cv t-marco"><i class="fil"></i><span class="au tx" style="font-size:'+(m*1.5).toFixed(1)+'px">'+au+'</span>'+
+        '<b class="ti serif tx" style="font-size:'+cuerpo(c.ti,w*.72,.57,1.25)+'px">'+ti+'</b><i class="rombo"></i></div>';
     case 'bloque':
-      return '<div class="cv t-bloque"><span class="au" '+mono+'>'+au+'</span>'+
-        '<b class="ti cond" style="font-size:'+cuerpo(c.ti,w*.82,.43,1.75)+'px">'+ti+'</b></div>';
+      return '<div class="cv t-bloque"'+(c.ti.length>17?' style="--rc:36%"':'')+'><span class="au tx" '+mono+'>'+au+'</span>'+
+        '<b class="ti cond tx" style="font-size:'+cuerpo(c.ti,w*.82,.51,1.75)+'px">'+ti+'</b></div>';
     case 'franja':
-      return '<div class="cv t-franja"><span class="au" '+mono+'>'+au+'</span>'+
-        '<div class="banda"><b class="ti serif" style="font-size:'+cuerpo(c.ti,w*.82,.5,1.25)+'px">'+ti+'</b></div><i class="punto"></i></div>';
+      return '<div class="cv t-franja"><span class="au tx" '+mono+'>'+au+'</span>'+
+        '<div class="banda"><b class="ti serif tx" style="font-size:'+cuerpo(c.ti,w*.82,.57,1.25)+'px">'+ti+'</b></div><i class="punto"></i></div>';
     case 'cartel':
       var ancha = larga<=9;
-      return '<div class="cv t-cartel"><span class="au anio" '+mono+'>'+esc(c.anio||'')+'</span><i class="astro"></i>'+
-        '<div class="pie"><span class="au" '+mono+'>'+au+'</span>'+
-        '<b class="ti '+(ancha?'ancha':'cond')+'" style="font-size:'+(ancha?cuerpo(c.ti,w*.82,.76,1.2):cuerpo(c.ti,w*.82,.43,1.7))+'px">'+ti+'</b></div></div>';
+      return '<div class="cv t-cartel"><span class="au anio tx" '+mono+'>'+esc(c.anio||'')+'</span><i class="astro"></i>'+
+        '<div class="pie"><span class="au tx" '+mono+'>'+au+'</span>'+
+        '<b class="ti tx '+(ancha?'ancha':'cond')+'" style="font-size:'+(ancha?cuerpo(c.ti,w*.82,.9,1.2):cuerpo(c.ti,w*.82,.51,1.7))+'px">'+ti+'</b></div></div>';
     case 'rayas':
-      return '<div class="cv t-rayas"><div class="pie"><b class="ti serif" style="font-size:'+cuerpo(c.ti,w*.82,.47,1.35)+'px">'+ti+'</b>'+
-        '<span class="au" '+mono+'>'+au+(c.anio?' · '+esc(c.anio):'')+'</span></div></div>';
+      return '<div class="cv t-rayas"><div class="pie"><b class="ti serif tx" style="font-size:'+cuerpo(c.ti,w*.82,.6,1.35)+'px">'+ti+'</b>'+
+        '<span class="au tx" '+mono+'>'+au+(c.anio?' · '+esc(c.anio):'')+'</span></div></div>';
     case 'video':
       var tm = Math.max(6.5, h*.075);
-      return '<div class="cv t-video" style="--tm:'+tm.toFixed(1)+'px"><span class="au" style="font-size:'+tm.toFixed(1)+'px">'+au+'</span>'+
-        '<b class="ti cond" style="font-size:'+Math.min(h*.19, cuerpo(c.ti,w*.7,.43,2.1)).toFixed(1)+'px">'+ti+'</b><span class="dur">'+esc(c.dur||'')+'</span></div>';
+      return '<div class="cv t-video" style="--tm:'+tm.toFixed(1)+'px;--r:'+(h*.86).toFixed(1)+'px"><span class="au tx" style="font-size:'+tm.toFixed(1)+'px">'+au+'</span>'+
+        '<b class="ti cond tx" style="font-size:'+Math.min(h*(c.ti.length<=24?.18:c.ti.length<=34?.156:.134), cuerpo(c.ti,w*.64,.48,2.1)).toFixed(1)+'px">'+ti+'</b><span class="dur tx">'+esc(c.dur||'')+'</span></div>';
     default:
       var te = Math.max(7, w*.062);
-      return '<div class="cv t-pod" style="--tm:'+te.toFixed(1)+'px"><b class="ti cond prog" style="font-size:'+cuerpo(c.au,w*.68,.43,1.6)+'px">'+au+'</b>'+
-        '<span class="ep">'+ti+'</span></div>';
+      return '<div class="cv t-pod" style="--tm:'+te.toFixed(1)+'px"><b class="ti cond prog tx" style="font-size:'+cuerpo(c.au,w*.68,.48,1.6)+'px">'+au+'</b>'+
+        '<span class="ep tx">'+ti+'</span></div>';
   }
 }
 /* tamaño de cada objeto a partir de u, el ancho de un libro */
 function medidas(c, u){
-  if(c.t==='video') return {w:u*1.42, h:u*1.42*9/16, g:Math.max(12,u*.09)};
-  if(c.t==='pod')   return {w:u*1.08, h:u*1.08,      g:Math.max(10,u*.06)};
-  if(c.t==='peli')  return {w:u,      h:u*1.5,       g:Math.max(12,u*.075)};
+  if(c.t==='video') return {w:u*1.42, h:u*1.42*9/16, g:Math.max(22,u*.11)};
+  if(c.t==='pod')   return {w:u*1.08, h:u*1.08,      g:22};
+  if(c.t==='peli')  return {w:u,      h:u*1.5,       g:22};
   var k = .9 + (c.h%5)*.025;
-  return {w:u*k, h:u*k*1.5, g:Math.max(16, u*(.11 + ((c.h>>>8)%4)*.035))};
+  return {w:u*k, h:u*k*1.5, g:Math.max(24, u*(.13 + ((c.h>>>8)%4)*.035))};
 }
 
 /* ---------- Estado ---------- */
 var $ = function(s){ return document.querySelector(s); };
 var escena=$('#escena'), linea=$('#linea'), objs=$('#objs'), rueda=$('#rueda'), pista=$('#pista'), vacio=$('#vacio');
-var PASO = {pila:66, estante:50, cajon:54};
+var PASO = {pila:66, estante:54, cajon:46};
 var CLAVE = 'quiero-ver-prueba';
-var vista='pila', filtro='todo', vistos={}, lista=[], els=[], med=[], W=0, H=0, pos=0, foco=-1, pendiente=false, ultimo=null, reloj=0;
+var vista='pila', filtro='todo', vistos={}, lista=[], els=[], hojas=[], cantos=[], med=[], W=0, H=0, pos=0, foco=-1, pendiente=false, ultimo=null, reloj=0;
 var quieto = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function leer(){ try{ var d=JSON.parse(localStorage.getItem(CLAVE)||'{}'); (d.vistos||[]).forEach(function(id){vistos[id]=1;}); if(PASO[d.vista]) vista=d.vista; }catch(e){} }
@@ -346,27 +350,25 @@ function filtrar(){
 /* ---------- Construir la escena ---------- */
 function construir(indice){
   var r = escena.getBoundingClientRect(); W=r.width; H=r.height;
-  var u = vista==='pila' ? Math.min(W*.5, H*.56/1.5, 230)
-        : vista==='estante' ? Math.min(W*.5, H*.68/1.5, 220)
-        : Math.min(W*.27, H*.33/1.5, 150);
+  var u = vista==='pila' ? Math.min(W*.6, H*.6/1.5, 250)
+        : vista==='estante' ? Math.min(W*.5, H*.68/1.5, 230)
+        : Math.min(W*.27, H*.21, 130);
   med = lista.map(function(c){ return medidas(c,u); });
   objs.className = 'objs '+vista;
   linea.hidden = vista!=='estante' || !lista.length;
   objs.innerHTML = lista.map(function(c,i){
     var m = med[i], col = '--a:'+c.pal[0]+';--b:'+c.pal[1]+';--c:'+c.pal[2]+';';
-    var caja = 'width:'+m.w.toFixed(1)+'px;height:'+m.h.toFixed(1)+'px;'+col;
+    var caja = 'width:'+m.w.toFixed(1)+'px;height:'+m.h.toFixed(1)+'px;';
     var cv = portada(c, m.w, m.h);
-    if(vista==='pila'){
-      var et = '<b>'+esc(c.ti)+'</b><span>'+esc(c.au)+'</span>';
-      return '<div class="obj" style="'+caja+'">'+cv+'<div class="canto arriba">'+et+'</div><div class="canto abajo">'+et+'</div></div>';
-    }
-    if(vista==='estante'){
-      var tl = Math.max(8, Math.min(13, m.g*.5));
-      return '<div class="obj" style="'+caja+'transform-origin:0 50%">'+cv+'<div class="lomo" style="width:'+m.g.toFixed(1)+'px;--tl:'+tl.toFixed(1)+'px"><b>'+esc(c.ti)+'</b><i></i></div></div>';
-    }
-    return '<div class="obj" style="'+caja+'transform-origin:0 0;--g:'+(m.g*.75).toFixed(1)+'px">'+cv+'<div class="filo"></div></div>';
+    if(vista==='pila')
+      return '<div class="obj" style="'+col+'"><div class="hoja" style="'+caja+'">'+cv+'</div><div class="canto"><b>'+esc(c.ti)+'</b><span>'+esc(c.au)+'</span></div></div>';
+    if(vista==='estante')
+      return '<div class="obj" style="'+col+'"><div class="hoja" style="'+caja+'transform-origin:0 50%">'+cv+'<div class="lomo" style="width:'+m.g.toFixed(1)+'px"><b>'+esc(c.ti)+'</b></div></div></div>';
+    return '<div class="obj" style="'+col+'--g:'+(m.g*.5).toFixed(1)+'px"><div class="hoja" style="'+caja+'transform-origin:0 0">'+cv+'<div class="filo"></div></div></div>';
   }).join('');
   els = Array.prototype.slice.call(objs.children);
+  hojas = els.map(function(el){ return el.firstChild; });
+  cantos = els.map(function(el){ return el.children[1] || null; });
 
   var e = eje(), paso = PASO[vista], hueco = Math.max(0, ((e==='x'?W:H)-paso)/2);
   rueda.className = 'rueda '+e;
@@ -395,26 +397,38 @@ function colocar(){
 }
 function pedir(){ if(!pendiente){ pendiente=true; requestAnimationFrame(colocar); } }
 
-/* Pila: lo demás espera tumbado, con el nombre en el canto; lo que toca se levanta de frente */
+/* Pila: lo demás espera tumbado, todo al mismo ancho y con el nombre en el canto; lo que toca se levanta de frente.
+   Cuanto más lejos, más tumbado y más apretado: la pila se pierde hacia arriba y hacia abajo. */
+var P_ANG=[0,64,73,79,83,86,88,89], P_PASO=[40,34,29,25,22,20,19];
+function tabla(T, x){ var i=Math.floor(x), fr=x-i; return i>=T.length-1 ? T[T.length-1] : T[i]+(T[i+1]-T[i])*fr; }
+function tramo(x){ var s=0, i=0; while(x>0){ var t=Math.min(1,x); s+=P_PASO[Math.min(i,P_PASO.length-1)]*t; x-=t; i++; } return s; }
 function pila(n){
-  var cx=W/2, cy=H/2, G=35, ANG=75;
+  var cx=W/2, cy=H/2, CANTO=22;
+  var Wp=Math.min(W*.78, 330), Hp=Wp*.8;
   var i0=Math.floor(pos), fr=pos-i0, i1=Math.min(i0+1,n-1);
   var hueco = lerp(med[i0].h, med[i1].h, fr)/2;
   for(var i=0;i<n;i++){
     var el=els[i], d=i-pos, ad=Math.abs(d);
-    if(ad>7){ if(!el.hidden) el.hidden=true; continue; }
+    if(ad>7.5){ if(!el.hidden) el.hidden=true; continue; }
     if(el.hidden) el.hidden=false;
-    var m=med[i], k=suave(Math.min(ad,1)), f=1-k, lejos=Math.max(ad-1,0);
-    var e = (1-.14*k)*(1-.028*lejos);
-    var borde = lerp(m.h/2, hueco+9, k) + lejos*G;
-    var abajo = d>=0;
-    var y = abajo ? cy+borde-m.h : cy-borde;
-    el.style.transformOrigin = abajo ? '50% 100%' : '50% 0%';
-    el.style.transform = 'translate3d('+(cx-m.w/2).toFixed(1)+'px,'+y.toFixed(1)+'px,0) perspective(900px) rotateX('+((abajo?1:-1)*ANG*k).toFixed(2)+'deg) scale('+e.toFixed(3)+')';
+    var m=med[i], k=suave(Math.min(ad,1)), f=1-k, lejos=Math.max(ad-1,0), abajo=d>=0;
+    var ang = ad<=1 ? P_ANG[1]*k : tabla(P_ANG, ad);
+    var enc = Math.max(.7, 1-.035*lejos);
+    var sx = lerp(1, Wp/m.w, k)*enc, sy = lerp(1, Hp/m.h, k);
+    var borde = ad<=1 ? lerp(m.h/2, hueco+9, k) : hueco+9+tramo(lejos);
+    var h=hojas[i], c=cantos[i];
+    h.style.transformOrigin = abajo ? '50% 100%' : '50% 0%';
+    h.style.transform = 'translate3d('+(cx-m.w/2).toFixed(1)+'px,'+(abajo ? cy+borde-m.h : cy-borde).toFixed(1)+'px,0) perspective(900px) rotateX('+((abajo?1:-1)*ang).toFixed(2)+'deg) scale('+sx.toFixed(4)+','+sy.toFixed(4)+')';
+    var wc = Wp*enc;
+    c.style.width = wc.toFixed(1)+'px';
+    c.style.transformOrigin = abajo ? '50% 0%' : '50% 100%';
+    c.style.transform = 'translate3d('+(cx-wc/2).toFixed(1)+'px,'+(abajo ? cy+borde : cy-borde-CANTO).toFixed(1)+'px,0) scaleY('+k.toFixed(3)+')';
+    c.style.opacity = k<.03 ? 0 : 1;
     el.style.zIndex = 300-Math.round(ad*20);
-    el.style.opacity = ad>5 ? Math.max(0,1-(ad-5)/2).toFixed(2) : '';
-    el.style.setProperty('--som',(.3*k).toFixed(3));
+    el.style.opacity = ad>5.5 ? Math.max(0,1-(ad-5.5)/2).toFixed(2) : '';
+    el.style.setProperty('--som',(.24*k+.03*Math.min(lejos,4)).toFixed(3));
     el.style.setProperty('--f',f.toFixed(3));
+    el.style.setProperty('--txt',Math.max(0,Math.min(1,(f-.35)/.4)).toFixed(3));
   }
 }
 
@@ -422,13 +436,13 @@ function pila(n){
 function estante(n){
   var hmax=0, i;
   for(i=0;i<n;i++) if(med[i].h>hmax) hmax=med[i].h;
-  var base = H/2 + hmax/2 + 4;
-  linea.style.top = (base+1).toFixed(1)+'px';
+  var base = H/2 + hmax/2 + 2;
+  linea.style.top = base.toFixed(1)+'px';
   var X=new Array(n), A=new Array(n), F=new Array(n), an=new Array(n), x=0;
   for(i=0;i<n;i++){
-    var ad=Math.abs(i-pos), f=suave(1-Math.min(ad,1)), a=lerp(90,20,f), r=a*Math.PI/180, m=med[i];
+    var ad=Math.abs(i-pos), f=suave(1-Math.min(ad,1)), a=lerp(90,10,f), r=a*Math.PI/180, m=med[i];
     F[i]=f; A[i]=a;
-    an[i] = m.w*Math.cos(r)*.95 + m.g*Math.sin(r) + 3 + f*22;
+    an[i] = m.w*Math.cos(r)*.97 + m.g*Math.sin(r) + 3 + f*18;
     X[i]=x; x+=an[i];
   }
   var i0=Math.floor(pos), fr=pos-i0, i1=Math.min(i0+1,n-1);
@@ -438,34 +452,38 @@ function estante(n){
     if(izq>W+60 || izq+an[i]<-60){ if(!el.hidden) el.hidden=true; continue; }
     if(el.hidden) el.hidden=false;
     var mm=med[i], ff=F[i], rr=A[i]*Math.PI/180;
-    var px = izq + mm.g*Math.sin(rr) + ff*11;
-    var py = base - mm.h - ff*8;
-    el.style.transform = 'translate3d('+px.toFixed(1)+'px,'+py.toFixed(1)+'px,0) perspective(1000px) rotateY('+A[i].toFixed(2)+'deg) scale('+(1+.04*ff).toFixed(3)+')';
+    var px = izq + mm.g*Math.sin(rr) + ff*9;
+    hojas[i].style.transform = 'translate3d('+px.toFixed(1)+'px,'+(base-mm.h).toFixed(1)+'px,0) perspective(1000px) rotateY('+A[i].toFixed(2)+'deg)';
     el.style.zIndex = 100+Math.round(ff*100);
-    el.style.setProperty('--som',(.22*(1-ff)).toFixed(3));
-    el.style.setProperty('--f',ff.toFixed(3));
+    el.style.setProperty('--som',(.2*(1-ff)).toFixed(3));
+    el.style.setProperty('--f','0');
   }
 }
 
-/* Cajón: una fila en diagonal, como en una tienda de discos; lo que toca se sale de la fila y se gira hacia ti */
+/* Cajón: una fila en diagonal de fundas iguales, como en una tienda de discos;
+   la que toca se sale de la fila, recupera su forma y se gira hacia ti */
 function cajon(n){
   var RX=.866, RY=-.5;                      /* la fila se aleja hacia arriba a la derecha */
-  var ox=W*.46, oy=H*.6, paso=Math.max(13, W*.036);
+  var ox=W*.4, oy=H*.6, paso=Math.max(9, W*.026);
+  var Wc=Math.min(W*.27, H*.21, 130), Hc=Wc*1.22;
   for(var i=0;i<n;i++){
     var el=els[i], d=i-pos, ad=Math.abs(d);
-    if(d<-24 || d>13){ if(!el.hidden) el.hidden=true; continue; }
+    if(d<-34 || d>16){ if(!el.hidden) el.hidden=true; continue; }
     if(el.hidden) el.hidden=false;
     var m=med[i], k=suave(Math.min(ad,1)), f=1-k;
-    var s = -d*paso - (d>0 ? m.w*.8*k : 0);
-    var a=lerp(.866,.985,f), b=lerp(.5,.14,f), e=1+.5*f;
-    var sal=f*m.w*.62;
-    var bx = ox + s*RX + sal*.866, by = oy + s*RY + sal*.5 - f*H*.05;
-    var ax = bx - (m.w/2)*a*e, ay = by - (m.w/2)*b*e - m.h*e;
-    el.style.transform = 'matrix('+(a*e).toFixed(4)+','+(b*e).toFixed(4)+',0,'+e.toFixed(4)+','+ax.toFixed(1)+','+ay.toFixed(1)+')';
-    el.style.zIndex = 100+i+(f>.5?40:0);
-    el.style.opacity = d<-18 ? Math.max(0,1-(-d-18)/6).toFixed(2) : '';
-    el.style.setProperty('--som',(Math.min(.26,.02*ad)*k).toFixed(3));
+    var e=1+.5*f, sx=lerp(1, Wc/m.w, k)*e, sy=lerp(1, Hc/m.h, k)*e;
+    var w=m.w*sx, h=m.h*sy;
+    var s = -d*paso - (d>0 ? Wc*.95*k : 0);
+    var a=lerp(.866,.985,f), b=lerp(.5,.14,f);
+    var sal=f*Wc*1.05;
+    var bx = ox + s*RX + sal*.866, by = oy + s*RY + sal*.5 - f*H*.015;
+    hojas[i].style.transform = 'matrix('+(a*sx).toFixed(4)+','+(b*sx).toFixed(4)+',0,'+sy.toFixed(4)+','+(bx-(w/2)*a).toFixed(1)+','+(by-(w/2)*b-h).toFixed(1)+')';
+    el.style.zIndex = 100+i;
+    el.style.opacity = d<-28 ? Math.max(0,1-(-d-28)/6).toFixed(2) : '';
+    el.style.setProperty('--som',(Math.min(.22,.012*ad)*k).toFixed(3));
     el.style.setProperty('--f',f.toFixed(3));
+    el.style.setProperty('--gf',k.toFixed(3));
+    el.style.setProperty('--txt',Math.max(0,Math.min(1,(f-.35)/.4)).toFixed(3));
   }
 }
 
@@ -474,7 +492,7 @@ function pintarFicha(){
   var n=lista.length, c=lista[foco];
   $('#ficha').style.visibility = c ? '' : 'hidden';
   var pend = COSAS.filter(function(x){ return !vistos[x.id]; }).length;
-  $('#cuenta').textContent = pend+' pendientes · portadas de ejemplo';
+  $('#cuenta').textContent = pend+(pend===1?' pendiente':' pendientes');
   if(!c) return;
   $('#f-clase').textContent = TIPOS[c.t].nombre+' · '+c.meta;
   $('#f-titulo').textContent = c.ti;
@@ -503,11 +521,12 @@ function rehacer(indice, id){
   if(id){ for(var i=0;i<lista.length;i++) if(lista[i].id===id){ indice=i; break; } }
   pintarFiltros(); construir(indice);
 }
-function avisar(c, deshacer){
-  ultimo = deshacer;
-  $('#t-texto').textContent = 'Hecho: '+c.ti;
+function avisar(texto, deshacer){
+  ultimo = deshacer || null;
+  $('#t-texto').textContent = texto;
+  $('#t-deshacer').hidden = !deshacer;
   $('#tostada').hidden = false;
-  clearTimeout(reloj); reloj = setTimeout(function(){ $('#tostada').hidden=true; ultimo=null; }, 5000);
+  clearTimeout(reloj); reloj = setTimeout(function(){ $('#tostada').hidden=true; ultimo=null; }, deshacer ? 5000 : 3200);
 }
 function marcar(){
   var c=lista[foco], el=els[foco]; if(!c) return;
@@ -517,7 +536,7 @@ function marcar(){
   if(el) el.classList.add('sale');
   setTimeout(function(){
     rehacer(sitio);
-    if(!era) avisar(c, function(){ delete vistos[c.id]; guardar(); rehacer(0, c.id); });
+    if(!era) avisar('Hecho: '+c.ti, function(){ delete vistos[c.id]; guardar(); rehacer(0, c.id); });
   }, quieto?0:230);
 }
 
@@ -527,8 +546,8 @@ rueda.addEventListener('click', function(ev){
   var r=escena.getBoundingClientRect(), x=ev.clientX-r.left-W/2, y=ev.clientY-r.top-H/2, c=lista[foco]; if(!c) return;
   var m=med[foco], paso=0;
   if(vista==='pila') paso = y < -m.h/2 ? -1 : y > m.h/2 ? 1 : 0;
-  else if(vista==='estante') paso = x < -m.w*.45 ? -1 : x > m.w*.55 ? 1 : 0;
-  else { var q = x - y; paso = q > m.w*1.6 ? -1 : q < -m.w*.4 ? 1 : 0; }
+  else if(vista==='estante') paso = x < -m.w*.5 ? -1 : x > m.w*.5 ? 1 : 0;
+  else { var q = x - y; paso = q > m.w*2 ? -1 : q < -m.w*.3 ? 1 : 0; }
   if(paso) irA(foco+paso);
 });
 rueda.addEventListener('wheel', function(ev){
@@ -572,10 +591,14 @@ function empezar(dato){
   if(dato && dato.filtro) filtro = dato.filtro;
   Array.prototype.forEach.call(document.querySelectorAll('.vistas button'), function(b){ b.setAttribute('aria-selected', b.getAttribute('data-vista')===vista ? 'true':'false'); });
   rehacer(dato && dato.id ? 0 : 2, dato && dato.id);
+  if(!(dato && dato.id)) avisar('Prueba visual: las portadas son de ejemplo');
 }
 var hot = window.claude && window.claude.hot;
 if(hot && hot.snapshot) hot.snapshot(function(){ return {vista:vista, filtro:filtro, id:lista[foco] && lista[foco].id}; });
 if(hot && hot.ready) hot.ready(empezar); else empezar((hot && hot.data) || {});
-window.__qv = {irA:irA, ponerVista:ponerVista, estado:function(){ return {vista:vista, filtro:filtro, foco:foco, n:lista.length, pos:pos}; }};
+window.__qv = {irA:irA, ponerVista:ponerVista, estado:function(){ return {vista:vista, filtro:filtro, foco:foco, n:lista.length, pos:pos}; },
+  /* todas las portadas de frente, para revisarlas de un vistazo */
+  muestra:function(u){ return COSAS.map(function(c){ var m=medidas(c,u);
+    return '<div data-id="'+c.id+'" style="position:relative;flex:none;width:'+m.w.toFixed(1)+'px;height:'+m.h.toFixed(1)+'px;--a:'+c.pal[0]+';--b:'+c.pal[1]+';--c:'+c.pal[2]+'">'+portada(c,m.w,m.h)+'</div>'; }).join(''); }};
 })();
 </script>

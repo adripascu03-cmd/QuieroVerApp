@@ -6,11 +6,11 @@ Prueba visual de cómo se vería lo que guardas en «Quiero ver», hecha a parti
 
 Cada cosa guardada es un objeto con grosor, y cada tipo tiene su forma: la película es un cartel vertical, el libro tiene lomo ancho, el vídeo es apaisado y el pódcast es cuadrado. Hay tres maneras de recorrerlos:
 
-- **Pila.** Lo demás espera tumbado, con el título en el canto; lo que toca se levanta de frente. Se desliza en vertical.
+- **Pila** (la que sale al abrir). Lo demás espera tumbado, todo al mismo ancho y con el título en el canto; lo que toca se levanta de frente. Se desliza en vertical.
 - **Estante.** Lomos apretados; el que queda en el centro gira y enseña la portada. Se desliza en horizontal.
-- **Cajón.** Una fila en diagonal, como en una tienda de discos; lo que toca se sale de la fila y se gira hacia ti.
+- **Cajón.** Una fila en diagonal de fundas iguales, como en una tienda de discos; la que toca se sale de la fila, recupera su forma y se gira hacia ti.
 
-Además: filtros por tipo, «Ya la vi» con deshacer, y una lista de lo hecho. La vista elegida y lo marcado se guardan en el navegador.
+Además: filtros por tipo, «Ya la vi» con deshacer, y una lista de lo hecho. La vista elegida y lo marcado se guardan en el navegador. En el móvil se pasa deslizando o tocando por encima y por debajo; con ratón hay flechas, y las del teclado también valen.
 
 ## Qué no es
 
@@ -23,5 +23,7 @@ Además: filtros por tipo, «Ya la vi» con deshacer, y una lista de lo hecho. L
 - El dedo mueve una lista invisible del navegador (así el arrastre y la inercia son los del sistema) y, a cada paso, el código coloca cada objeto según lo lejos que queda del centro.
 - Cada objeto lleva su propia perspectiva y el orden de pintado se decide por código, sin depender de que el navegador ordene el 3D.
 - El tamaño de letra de cada portada se calcula para que el título quepa.
+
+La crítica del Director de arte a la primera versión, y lo que se cambió por ella, está en `../../fabrica/ideas/quiero-ver/07-arte.md`.
 
 Lo siguiente, cuando haya treinta pendientes reales de la persona: montarlos aquí con la vista previa de cada enlace y compararlo con Sofa (`../../fabrica/ideas/quiero-ver/02-puerta-1.md`).
