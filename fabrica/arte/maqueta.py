@@ -128,6 +128,17 @@ def bola(radio, pos, color, grupo=None, escala=(1, 1, 1), facetas=1, desorden=0.
     return _acabar(o, color, 0, grupo)
 
 
+def toro(radio, grosor, pos, color, grupo=None, giro=(0, 0, 0)):
+    """Un anillo (un flotador, un neumático)."""
+    bpy.ops.mesh.primitive_torus_add(major_radius=radio, minor_radius=grosor, major_segments=28, minor_segments=10, location=pos, rotation=giro)
+    return _acabar(bpy.context.object, color, 0, grupo)
+
+
+def cono(radio, alto, pos, color, caras=8, grupo=None, giro=(0, 0, 0)):
+    bpy.ops.mesh.primitive_cone_add(radius1=radio, radius2=0, depth=alto, vertices=caras, location=pos, rotation=giro)
+    return _acabar(bpy.context.object, color, 0, grupo)
+
+
 def grupo(nombre, pos=(0, 0, 0), giro_z=0.0, escala=1.0):
     e = bpy.data.objects.new(nombre, None)
     bpy.context.collection.objects.link(e)
