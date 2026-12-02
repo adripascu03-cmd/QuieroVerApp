@@ -69,11 +69,12 @@ def palmera(p):
 
 def flotador(p):
     g = grupo('flotador')
-    toro(0.22, 0.085, (-0.06, 0.04, 0.085), p['acento'], g)
-    for a in (0.4, 1.97, 3.54, 5.11):   # cuatro franjas claras
-        toro(0.22, 0.088, (-0.06, 0.04, 0.085), p['claro'], g).scale = (1, 1, 1)
-        break
-    bola(0.11, (0.26, -0.22, 0.11), p['claro'], g, desorden=0, facetas=2)
+    cx, cy = -0.06, 0.04
+    toro(0.22, 0.085, (cx, cy, 0.085), p['acento'], g)
+    for a in (0.4, 1.97, 3.54, 5.11):   # cuatro franjas claras: tramos cortos algo más gruesos que el anillo
+        cilindro(0.09, 0.11, (cx + math.cos(a) * 0.22, cy + math.sin(a) * 0.22, 0.085), p['claro'],
+                 bisel=0.03, giro=(math.pi / 2, 0, a), caras=14, grupo=g)
+    bola(0.11, (0.27, -0.24, 0.11), p['dominante'], g, desorden=0, facetas=2)
     return g
 
 
@@ -91,8 +92,8 @@ def piscina(p):
     g = grupo('piscina')
     for y in (-0.31, 0.31):
         caja((0.90, 0.10, 0.20), (0, y, 0.10), p['claro'], grupo=g)
-    for x in (-0.40, 0.40):
-        caja((0.10, 0.72, 0.20), (x, 0, 0.10), p['claro'], grupo=g)
+    for x in (-0.40, 0.40):   # los lados cortos encajan entre los largos, sin pisarse
+        caja((0.10, 0.52, 0.20), (x, 0, 0.10), p['claro'], grupo=g)
     caja((0.74, 0.56, 0.13), (0, 0, 0.07), p['dominante'], bisel=0, grupo=g)
     for x in (0.22, 0.30):   # la escalerilla
         cilindro(0.016, 0.26, (x, -0.31, 0.30), p['oscuro'], bisel=0, caras=8, grupo=g)
@@ -174,3 +175,11 @@ FAMILIAS = {
     'calle': [bombona, buzon, cabina, quiosco],
 }
 CATALOGO = {f.__name__: f for familia in FAMILIAS.values() for f in familia}
+
+# Proporción de juguete: las piezas pequeñas se agrandan para que se lean en una ficha de móvil.
+# Siguen creciendo de nivel en nivel, pero la primera no es una mota.
+AUMENTO = {
+    'maceta': 1.6, 'arbusto': 1.35, 'arbol': 1.1, 'palmera': 1.0,
+    'flotador': 1.4, 'sombrilla': 1.15, 'piscina': 1.08, 'torre': 1.0,
+    'bombona': 1.6, 'buzon': 1.35, 'cabina': 1.05, 'quiosco': 1.05,
+}

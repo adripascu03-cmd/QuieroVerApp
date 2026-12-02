@@ -10,16 +10,18 @@ import piezas as pz  # noqa: E402
 
 def pieza(nombre, p, ruta, lado=512):
     m.preparar(p, lado, lado, pz.ENCUADRE['escala'], pz.ENCUADRE['mira'], luz='ficha', muestras=64)
-    pz.CATALOGO[nombre](p)
+    g = pz.CATALOGO[nombre](p)
+    k = pz.AUMENTO.get(nombre, 1.0)
+    g.scale = (k, k, k)
     m.renderizar_pieza(ruta, p)
 
 
 def muestra(p, ruta):
     """Las doce piezas en una sola imagen, por familias: una fila por familia, de menor a mayor."""
-    m.preparar(p, 1600, 1500, 9.4, m.a_la_derecha(0, 0) [:2] + (0.55,), luz='maqueta', muestras=96)
+    m.preparar(p, 1600, 1280, 8.6, (0, 0, 0.55), luz='maqueta', muestras=96)
     for fila, familia in enumerate(pz.FAMILIAS.values()):
         for col, funcion in enumerate(familia):
-            funcion(p).location = m.a_la_derecha((col - 1.5) * 1.55, (1 - fila) * 1.9)
+            funcion(p).location = m.a_la_derecha((col - 1.5) * 1.75, (1 - fila) * 3.3)
     m.renderizar_maqueta(ruta, p)
 
 

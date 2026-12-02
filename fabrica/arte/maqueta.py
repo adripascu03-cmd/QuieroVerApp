@@ -56,7 +56,7 @@ CIELO_FUERZA = 0.40         # relleno suave; calibrado para que las caras de arr
 RUGOSIDAD = 0.9             # todo mate: ni brillos ni emisión
 BISEL_PROPORCION = 0.08     # el canto redondeado, como parte del lado menor
 BISEL_SEGMENTOS = 4
-GRANO = 0.02                # grano del 2 % en el acabado
+GRANO = 0.012               # un grano muy leve en el acabado de las maquetas
 
 _azar = random.Random(7)    # siempre la misma semilla: una pieza sale igual hoy que dentro de un año
 
@@ -229,7 +229,7 @@ def _componer(base, p, fondo, opacidad=1.0):
 
 def _grano(img, cantidad=GRANO):
     from PIL import Image, ImageChops
-    ruido = Image.effect_noise(img.size, 255 * cantidad * 2.2).convert('L')
+    ruido = Image.effect_noise(img.size, 255 * cantidad).convert('L')
     capa = Image.merge('RGB', (ruido, ruido, ruido))
     rgb_ = ImageChops.add(img.convert('RGB'), capa, scale=1, offset=-128)
     rgb_.putalpha(img.getchannel('A'))

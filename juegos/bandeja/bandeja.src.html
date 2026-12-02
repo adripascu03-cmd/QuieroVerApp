@@ -1,0 +1,523 @@
+<title>Bandeja</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+  /* Una sola pantalla: arriba la pieza que toca y las que vienen, en el centro la bandeja, abajo los puntos.
+     El mundo visual es el de las piezas (paleta «Piscina»), así que la página no cambia con el tema. */
+  :root {
+    --fondo: #BFE3D6;
+    --bandeja: #D4EDE3;
+    --canto: #9CCBBC;
+    --tinta: #1F4B55;
+    --tinta-2: #4A7078;
+    --dominante: #2FA39B;
+    --acento: #F0603C;
+    --claro: #FFF6E6;
+    --sombra: #92B8B2;
+    --sans: 'Rubik', ui-rounded, 'Avenir Next', system-ui, sans-serif;
+    color-scheme: light;
+  }
+  html, body { height: 100%; }
+  body {
+    background: var(--fondo); color: var(--tinta); font-family: var(--sans); font-size: 15px; line-height: 1.35;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible { outline: 2.5px solid var(--tinta); outline-offset: 3px; border-radius: 10px; }
+  .juego { max-width: 540px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; gap: 10px; padding-block: 14px 18px; }
+
+  .cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .marca { font-weight: 700; font-size: 26px; letter-spacing: -0.02em; margin: 0; }
+  .fecha { font-size: 13px; color: var(--tinta-2); font-weight: 500; }
+
+  .turno { display: flex; align-items: center; gap: 12px; min-height: 92px; }
+  .ahora { display: flex; align-items: center; gap: 4px; background: var(--claro); border-radius: 20px; padding: 4px 14px 4px 2px; flex: none; }
+  .ahora { overflow: hidden; }
+  .ahora img { width: 96px; height: 84px; object-fit: cover; object-position: 50% 78%; }
+  .ahora .rotulo { display: flex; flex-direction: column; }
+  .ahora small { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-2); font-weight: 500; }
+  .ahora strong { font-size: 17px; font-weight: 700; }
+  .cola { display: flex; align-items: center; gap: 0; min-width: 0; flex: 1; overflow: hidden; }
+  .cola img { width: 52px; height: 46px; flex: none; object-fit: cover; object-position: 50% 78%; opacity: .9; }
+  .cola img:nth-child(n+4) { opacity: .55; }
+  .quedan { margin-left: auto; flex: none; text-align: right; font-size: 12px; color: var(--tinta-2); font-weight: 500; }
+  .quedan b { display: block; font-size: 22px; color: var(--tinta); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+
+  .mesa { position: relative; width: 100%; flex: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .mesa svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .casilla { fill: transparent; cursor: pointer; outline: none; }
+  .casilla.libre:hover, .casilla.elegida { fill: rgba(255, 246, 230, .75); }
+  .pieza, .sombra, .fantasma { position: absolute; pointer-events: none; }
+  .pieza.llega { animation: llega .34s cubic-bezier(.2, .9, .3, 1.25) both; }
+  .pieza.crece { animation: crece .42s cubic-bezier(.2, .9, .3, 1.35) both; }
+  .fantasma { transition: transform .22s ease-in, opacity .22s ease-in; }
+  .puntos-vuelan { position: absolute; pointer-events: none; font-weight: 700; font-size: 18px; color: var(--acento); text-shadow: 0 1px 0 var(--claro); animation: sube .9s ease-out both; z-index: 999; }
+  @keyframes llega { from { transform: translateY(-26px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes crece { 0% { transform: scale(.55); opacity: .2; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: none; } }
+  @keyframes sube { from { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-42px); opacity: 0; } }
+
+  .pie { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .marcador { display: flex; align-items: baseline; gap: 8px; margin-right: auto; }
+  .marcador b { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .marcador span { font-size: 13px; color: var(--tinta-2); font-weight: 500; }
+  .boton { height: 42px; padding: 0 16px; border-radius: 21px; font-weight: 500; font-size: 14.5px; border: 1.5px solid var(--tinta); display: inline-flex; align-items: center; gap: 6px; }
+  .boton:disabled { opacity: .35; cursor: default; }
+  .boton.lleno { background: var(--tinta); color: var(--claro); }
+  .pista { font-size: 13.5px; color: var(--tinta-2); margin: 0; min-height: 2.7em; }
+  .pista b { color: var(--tinta); font-weight: 500; }
+
+  .panel { background: var(--claro); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .panel h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+  .panel p { margin: 0; font-size: 14.5px; }
+  .familias { display: flex; flex-direction: column; gap: 4px; }
+  .familia { display: flex; align-items: center; gap: 2px; }
+  .familia img { width: 62px; height: 62px; object-fit: cover; object-position: 50% 70%; flex: none; }
+  .familia i { font-style: normal; color: var(--tinta-2); font-weight: 700; }
+  .familia span { font-size: 12px; color: var(--tinta-2); margin-left: 6px; }
+  .reglas { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; }
+  .reglas li { display: flex; gap: 10px; align-items: baseline; }
+  .reglas b { flex: none; min-width: 6.2em; color: var(--acento); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .foto { width: 100%; border-radius: 16px; display: block; }
+  .cuenta { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-size: 14.5px; margin: 0; }
+  .cuenta dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cuenta .total { border-top: 1.5px dashed var(--canto); padding-top: 8px; font-size: 17px; font-weight: 700; }
+  .fila-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+  @media (prefers-reduced-motion: reduce) { .pieza.llega, .pieza.crece, .puntos-vuelan { animation: none; } .fantasma { transition: none; } }
+</style>
+
+<main class="juego">
+  <header class="cabecera">
+    <h1 class="marca">Bandeja</h1>
+    <span class="fecha" id="fecha"></span>
+  </header>
+
+  <section class="turno" aria-label="La pieza que toca y las siguientes">
+    <div class="ahora"><img id="ahora-img" alt=""><div class="rotulo"><small>Te toca</small><strong id="ahora-nombre"></strong></div></div>
+    <div class="cola" id="cola" aria-label="Las siguientes"></div>
+    <div class="quedan"><b id="quedan">20</b>quedan</div>
+  </section>
+
+  <section class="mesa" id="mesa" aria-label="La bandeja: 25 casillas"></section>
+
+  <p class="pista" id="pista">Toca una casilla para dejar la pieza. <b>Dos iguales juntas se funden</b> en la siguiente de su familia.</p>
+
+  <footer class="pie">
+    <div class="marcador" aria-live="polite"><b id="puntos">0</b><span>puntos</span></div>
+    <button class="boton" id="deshacer" disabled>Deshacer</button>
+    <button class="boton" id="ver-reglas" aria-expanded="false" aria-controls="reglas">Cómo se puntúa</button>
+  </footer>
+
+  <section class="panel" id="reglas" hidden>
+    <h2>Cómo se puntúa</h2>
+    <p>Las veinte piezas son las mismas para todo el mundo y las ves venir: no hay suerte. Al acabar cuenta cada pieza que quede en la bandeja y lo bien que se lleve con sus vecinas.</p>
+    <div class="familias" id="familias"></div>
+    <ul class="reglas">
+      <li><b>1 · 4 · 12 · 32</b><span>Lo que vale cada pieza, del primer nivel al cuarto: fundir siempre suma.</span></li>
+      <li><b>+2</b><span>Algo verde junto a algo de piscina, por cada nivel de la menor.</span></li>
+      <li><b>+1</b><span>Algo verde junto a algo de calle, por cada nivel de la menor.</span></li>
+      <li><b>+10</b><span>Las dos mayores de una familia, juntas: la torre junto a la piscina, la palmera junto al árbol, el quiosco junto a la cabina.</span></li>
+    </ul>
+    <p>Cuidado: si juntas tres iguales, se funden las tres en una sola.</p>
+  </section>
+
+  <section class="panel" id="final" hidden aria-live="polite">
+    <h2 id="final-titulo"></h2>
+    <img class="foto" id="foto" alt="Tu maqueta de hoy">
+    <dl class="cuenta" id="cuenta"></dl>
+    <p id="final-nota"></p>
+    <div class="fila-botones">
+      <button class="boton lleno" id="copiar">Copiar mi resultado</button>
+      <button class="boton" id="otra">Otra bandeja</button>
+      <button class="boton" id="repetir">Repetir la de hoy</button>
+    </div>
+    <p style="font-size:13px;color:var(--tinta-2)">Para guardar la foto, mantén el dedo sobre ella.</p>
+  </section>
+</main>
+
+<script>
+/*SPRITES*/
+</script>
+<script>
+(() => {
+  'use strict';
+  // ---------------------------------------------------------------- las piezas
+  const FAMILIAS = [
+    { id: 'verde', nombre: 'Verde', piezas: ['maceta', 'arbusto', 'arbol', 'palmera'] },
+    { id: 'piscina', nombre: 'Piscina', piezas: ['flotador', 'sombrilla', 'piscina', 'torre'] },
+    { id: 'calle', nombre: 'Calle', piezas: ['bombona', 'buzon', 'cabina', 'quiosco'] },
+  ];
+  const NOMBRE = { maceta: 'Maceta', arbusto: 'Arbusto', arbol: 'Árbol', palmera: 'Palmera', flotador: 'Flotador', sombrilla: 'Sombrilla', piscina: 'Piscina', torre: 'Torre de saltos', bombona: 'Bombona', buzon: 'Buzón', cabina: 'Cabina', quiosco: 'Quiosco' };
+  // cada fusión vale más que el doble de lo que junta: fundir compensa, y fundir dos veces, más
+  const VALOR = [1, 4, 12, 32];
+  const FAMILIA_JUNTA = 10;
+  const LADO = 5;
+  const TOTAL = 20;
+  const clave = (p) => FAMILIAS[p.f].piezas[p.l];
+  const img = (p, capa = 'objeto') => SPRITES[clave(p)][capa];
+
+  // ---------------------------------------------------------------- azar con semilla: la misma bandeja para todos
+  function semillaDe(texto) {
+    let h = 2166136261;
+    for (let i = 0; i < texto.length; i++) { h ^= texto.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function azar(semilla) {
+    let a = semilla;
+    return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function bandejaDe(semilla) {
+    const r = azar(semilla);
+    // siete, siete y seis piezas por familia, barajadas; casi todas de primer nivel
+    const familias = [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2];
+    for (let i = familias.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [familias[i], familias[j]] = [familias[j], familias[i]]; }
+    return familias.map((f) => { const x = r(); return { f, l: x < 0.70 ? 0 : x < 0.95 ? 1 : 2 }; });
+  }
+
+  // ---------------------------------------------------------------- reglas (funciones puras: las usa también el programa)
+  const vecinas = (i) => { const c = i % LADO, f = (i - c) / LADO, v = []; if (c > 0) v.push(i - 1); if (c < LADO - 1) v.push(i + 1); if (f > 0) v.push(i - LADO); if (f < LADO - 1) v.push(i + LADO); return v; };
+  const VECINAS = Array.from({ length: LADO * LADO }, (_, i) => vecinas(i));
+
+  /** Deja la pieza en la casilla y funde lo que haya que fundir. Devuelve el tablero nuevo y lo que pasó. */
+  function colocar(tablero, i, pieza) {
+    const t = tablero.slice();
+    let p = { f: pieza.f, l: pieza.l };
+    t[i] = p;
+    const fusiones = [];
+    while (p.l < 3) {
+      // todas las iguales conectadas con ella se funden en una sola, aquí
+      const grupo = [i], vistas = new Set([i]);
+      for (let k = 0; k < grupo.length; k++) for (const v of VECINAS[grupo[k]]) {
+        if (!vistas.has(v) && t[v] && t[v].f === p.f && t[v].l === p.l) { vistas.add(v); grupo.push(v); }
+      }
+      if (grupo.length < 2) break;
+      for (const g of grupo) if (g !== i) t[g] = null;
+      p = { f: p.f, l: p.l + 1 };
+      t[i] = p;
+      fusiones.push({ desde: grupo.filter((g) => g !== i), pieza: p });
+    }
+    return { tablero: t, fusiones };
+  }
+
+  const AFINIDAD = [[0, 2, 1], [2, 0, 0], [1, 0, 0]];   // verde-piscina 2, verde-calle 1
+  function puntuar(t) {
+    let piezas = 0, vecindad = 0, familia = 0;
+    for (let i = 0; i < t.length; i++) {
+      const a = t[i];
+      if (!a) continue;
+      piezas += VALOR[a.l];
+      for (const v of VECINAS[i]) {
+        const b = t[v];
+        if (!b || v < i) continue;
+        if (a.f !== b.f) vecindad += AFINIDAD[a.f][b.f] * (Math.min(a.l, b.l) + 1);
+        else if (a.l + b.l === 5) familia += FAMILIA_JUNTA;   // niveles tercero y cuarto de la misma familia
+      }
+    }
+    return { piezas, vecindad, familia, total: piezas + vecindad + familia };
+  }
+
+  /** El programa: mira dos jugadas por delante y se queda con la mejor. Juega la misma bandeja que tú. */
+  function jugarPrograma(cola) {
+    let t = Array(LADO * LADO).fill(null);
+    for (let n = 0; n < cola.length; n++) {
+      let mejor = -1, mejorValor = -Infinity;
+      for (let i = 0; i < t.length; i++) {
+        if (t[i]) continue;
+        const uno = colocar(t, i, cola[n]).tablero;
+        let valor = puntuar(uno).total;
+        if (n + 1 < cola.length) {
+          let segundo = -Infinity;
+          for (let j = 0; j < uno.length; j++) if (!uno[j]) segundo = Math.max(segundo, puntuar(colocar(uno, j, cola[n + 1]).tablero).total);
+          if (segundo > -Infinity) valor = segundo;
+        }
+        // a igualdad, hacia el centro: deja más vecinas
+        const c = i % LADO, f = (i - c) / LADO;
+        valor -= (Math.abs(c - 2) + Math.abs(f - 2)) * 0.01;
+        if (valor > mejorValor) { mejorValor = valor; mejor = i; }
+      }
+      if (mejor < 0) break;
+      t = colocar(t, mejor, cola[n]).tablero;
+    }
+    return puntuar(t).total;
+  }
+
+  // ---------------------------------------------------------------- estado
+  const hoy = new Date();
+  const HOY = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const estado = { id: HOY, diaria: true, cola: [], jugadas: [], tablero: [], programa: 0 };
+
+  const guardar = () => { try { localStorage.setItem('bandeja', JSON.stringify({ id: estado.id, diaria: estado.diaria, jugadas: estado.jugadas })); } catch (e) { /* sin almacenamiento, se juega igual */ } };
+  const recordar = () => { try { return JSON.parse(localStorage.getItem('bandeja') || 'null'); } catch (e) { return null; } };
+
+  function empezar(id, diaria, jugadas = []) {
+    estado.id = id; estado.diaria = diaria;
+    estado.cola = bandejaDe(semillaDe('bandeja:' + id));
+    estado.programa = jugarPrograma(estado.cola);
+    estado.jugadas = [];
+    estado.tablero = Array(LADO * LADO).fill(null);
+    for (const i of jugadas) {
+      if (estado.jugadas.length >= TOTAL || estado.tablero[i]) break;
+      estado.tablero = colocar(estado.tablero, i, estado.cola[estado.jugadas.length]).tablero;
+      estado.jugadas.push(i);
+    }
+    $('final').hidden = true;
+    pintarTodo();
+    if (estado.jugadas.length >= TOTAL) terminar();
+  }
+
+  // ---------------------------------------------------------------- dibujo
+  const $ = (id) => document.getElementById(id);
+  const mesa = $('mesa');
+  let geo = null;      // medidas de la bandeja en pantalla
+  let ocupado = false; // mientras dura una animación no se admite otra jugada
+
+  function medir() {
+    const ancho = mesa.clientWidth;
+    const tw = ancho / 5.5;                 // ancho del rombo de una casilla
+    const th = tw / 2;
+    const arriba = tw * 1.15;               // sitio para las piezas altas de la fila del fondo
+    const canto = tw * 0.16;
+    const alto = arriba + th * LADO + canto + tw * 0.2;
+    mesa.style.height = alto + 'px';
+    geo = { ancho, alto, tw, th, arriba, canto, cx: ancho / 2, lado: tw * 512 / 278.5 };
+  }
+  // centro en pantalla de la casilla (columna hacia abajo a la derecha, fila hacia abajo a la izquierda)
+  const centro = (i) => { const c = i % LADO, f = (i - c) / LADO; return { x: geo.cx + (c - f) * geo.tw / 2, y: geo.arriba + (c + f + 1) * geo.th / 2, fondo: c + f }; };
+  const rombo = (x, y, w, h) => `${x},${y - h / 2} ${x + w / 2},${y} ${x},${y + h / 2} ${x - w / 2},${y}`;
+
+  function pintarMesa() {
+    medir();
+    const { cx, arriba, tw, th, canto } = geo;
+    const W = tw * LADO + tw * 0.34, H = th * LADO + th * 0.34;
+    const cy = arriba + th * LADO / 2;
+    let svg = `<svg viewBox="0 0 ${geo.ancho} ${geo.alto}" role="group">`;
+    // la sombra de la losa: su misma forma, corrida hacia abajo a la derecha como las de las piezas
+    svg += `<polygon points="${rombo(cx + tw * 0.34, cy + canto + th * 0.42, W, H)}" fill="var(--sombra)" opacity=".5"/>`;
+    // el canto de la losa (dos caras) y su tapa
+    svg += `<polygon points="${cx - W / 2},${cy} ${cx},${cy + H / 2} ${cx},${cy + H / 2 + canto} ${cx - W / 2},${cy + canto}" fill="var(--canto)"/>`;
+    svg += `<polygon points="${cx + W / 2},${cy} ${cx},${cy + H / 2} ${cx},${cy + H / 2 + canto} ${cx + W / 2},${cy + canto}" fill="#86BBAA"/>`;
+    svg += `<polygon points="${rombo(cx, cy, W, H)}" fill="var(--bandeja)" stroke="var(--claro)" stroke-width="2" stroke-linejoin="round"/>`;
+    for (let i = 0; i < LADO * LADO; i++) {
+      const p = centro(i);
+      svg += `<polygon class="casilla" data-i="${i}" points="${rombo(p.x, p.y, tw - 3, th - 1.5)}" stroke="rgba(31,75,85,.10)" stroke-width="1"/>`;
+    }
+    svg += '</svg>';
+    mesa.innerHTML = svg;
+    mesa.querySelectorAll('.casilla').forEach((c) => c.addEventListener('click', () => jugar(Number(c.dataset.i))));
+  }
+
+  function ponerPieza(i, p, clase) {
+    const { x, y, fondo } = centro(i);
+    const L = geo.lado;
+    for (const capa of ['sombra', 'objeto']) {
+      const el = document.createElement('img');
+      el.src = img(p, capa);
+      el.alt = capa === 'objeto' ? NOMBRE[clave(p)] : '';
+      el.className = (capa === 'objeto' ? 'pieza ' : 'sombra ') + (capa === 'objeto' && clase ? clase : '');
+      el.dataset.i = i;
+      el.style.cssText = `left:${x - L / 2}px;top:${y - L * 0.75}px;width:${L}px;height:${L}px;z-index:${capa === 'objeto' ? 10 + fondo : 1}`;
+      mesa.appendChild(el);
+    }
+  }
+
+  function pintarPiezas(nueva, clase) {
+    mesa.querySelectorAll('.pieza, .sombra').forEach((e) => e.remove());
+    estado.tablero.forEach((p, i) => { if (p) ponerPieza(i, p, i === nueva ? clase : ''); });
+    mesa.querySelectorAll('.casilla').forEach((c) => c.classList.toggle('libre', !estado.tablero[Number(c.dataset.i)] && estado.jugadas.length < TOTAL));
+  }
+
+  function pintarTurno() {
+    const n = estado.jugadas.length;
+    const toca = estado.cola[n];
+    document.querySelector('.turno').hidden = !toca;   // al acabar, la bandeja sube a ocupar su sitio
+    if (toca) {
+      $('ahora-img').src = img(toca);
+      $('ahora-img').alt = '';
+      $('ahora-nombre').textContent = NOMBRE[clave(toca)];
+    }
+    $('cola').innerHTML = estado.cola.slice(n + 1, n + 6).map((p) => `<img src="${img(p)}" alt="${NOMBRE[clave(p)]}" title="${NOMBRE[clave(p)]}">`).join('');
+    $('quedan').textContent = TOTAL - n;
+    $('puntos').textContent = puntuar(estado.tablero).total;
+    $('deshacer').disabled = n === 0;
+  }
+
+  function pintarTodo() { pintarMesa(); pintarPiezas(); pintarTurno(); }
+
+  const [d, m] = [Number(HOY.slice(8)), Number(HOY.slice(5, 7))];
+  function rotularFecha() { $('fecha').textContent = estado.diaria ? `La bandeja del ${d} de ${MESES[m - 1]}` : 'Bandeja de práctica'; }
+
+  // ---------------------------------------------------------------- jugar
+  function jugar(i) {
+    const n = estado.jugadas.length;
+    if (ocupado || n >= TOTAL || estado.tablero[i]) return;
+    const antes = puntuar(estado.tablero).total;
+    const { tablero, fusiones } = colocar(estado.tablero, i, estado.cola[n]);
+    const calmado = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    ocupado = true;
+
+    // primero cae la pieza tal cual; si hay fusión, las iguales viajan hacia ella y aparece la nueva
+    const previo = estado.tablero.slice();
+    previo[i] = estado.cola[n];
+    estado.tablero = previo;
+    pintarPiezas(i, 'llega');
+
+    const paso = (k) => {
+      if (k >= fusiones.length) {
+        estado.tablero = tablero;
+        estado.jugadas.push(i);
+        guardar();
+        if (fusiones.length) pintarPiezas(i, 'crece');
+        pintarTurno();
+        const ganado = puntuar(tablero).total - antes;
+        if (ganado !== 0) volar(i, (ganado > 0 ? '+' : '') + ganado);
+        decir(fusiones, tablero[i]);
+        ocupado = false;
+        if (estado.jugadas.length >= TOTAL) setTimeout(terminar, calmado ? 0 : 650);
+        return;
+      }
+      const destino = centro(i);
+      for (const g of fusiones[k].desde) {
+        const o = centro(g);
+        mesa.querySelectorAll(`.pieza[data-i="${g}"], .sombra[data-i="${g}"]`).forEach((el) => {
+          el.classList.add('fantasma');
+          requestAnimationFrame(() => { el.style.transform = `translate(${destino.x - o.x}px, ${destino.y - o.y}px) scale(.6)`; el.style.opacity = '0'; });
+        });
+      }
+      setTimeout(() => {
+        const t = estado.tablero.slice();
+        for (const g of fusiones[k].desde) t[g] = null;
+        t[i] = fusiones[k].pieza;
+        estado.tablero = t;
+        pintarPiezas(i, 'crece');
+        setTimeout(() => paso(k + 1), calmado ? 0 : 260);
+      }, calmado ? 0 : 240);
+    };
+    setTimeout(() => paso(0), calmado || !fusiones.length ? 0 : 300);
+  }
+
+  function volar(i, texto) {
+    const { x, y } = centro(i);
+    const el = document.createElement('span');
+    el.className = 'puntos-vuelan';
+    el.textContent = texto;
+    el.style.cssText = `left:${x - 14}px;top:${y - geo.tw * 0.9}px`;
+    mesa.appendChild(el);
+    setTimeout(() => el.remove(), 950);
+  }
+
+  function decir(fusiones, pieza) {
+    const pista = $('pista');
+    if (fusiones.length) {
+      const ultima = fusiones[fusiones.length - 1].pieza;
+      pista.innerHTML = `<b>${NOMBRE[clave(ultima)]}.</b> ${ultima.l === 3 ? 'Es la mayor de su familia: ya no se funde más.' : 'Otra igual a su lado y vuelve a crecer.'}`;
+    } else if (estado.jugadas.length === 1) {
+      pista.innerHTML = 'Ahora busca su pareja: <b>dos iguales juntas se funden</b> en la siguiente de su familia.';
+    } else {
+      pista.innerHTML = `${NOMBRE[clave(pieza)]} colocada. Cada pieza puntúa por lo que vale y por sus vecinas.`;
+    }
+  }
+
+  function deshacer() {
+    if (ocupado || estado.jugadas.length === 0) return;
+    const jugadas = estado.jugadas.slice(0, -1);
+    empezar(estado.id, estado.diaria, jugadas);
+    guardar();
+    $('pista').innerHTML = 'Jugada deshecha. Puedes probar otra casilla.';
+  }
+
+  // ---------------------------------------------------------------- final: la foto y la cuenta
+  const cargadas = new Map();
+  const cargar = (src) => cargadas.get(src) || cargadas.set(src, new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = src; })).get(src);
+
+  async function foto() {
+    const W = 1080, H = 1080;
+    const lienzo = document.createElement('canvas');
+    lienzo.width = W; lienzo.height = H;
+    const c = lienzo.getContext('2d');
+    const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    c.fillStyle = css('--fondo'); c.fillRect(0, 0, W, H);
+    const tw = W / 6.2, th = tw / 2, cx = W / 2, arriba = 300, canto = tw * 0.16;
+    const lado = tw * 512 / 278.5;
+    const cen = (i) => { const col = i % LADO, fil = (i - col) / LADO; return { x: cx + (col - fil) * tw / 2, y: arriba + (col + fil + 1) * th / 2, fondo: col + fil }; };
+    const Wb = tw * LADO + tw * 0.34, Hb = th * LADO + th * 0.34, cy = arriba + th * LADO / 2;
+    const poli = (pts, color) => { c.beginPath(); pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fillStyle = color; c.fill(); };
+    c.globalAlpha = 0.5;
+    { const sx = cx + tw * 0.34, sy = cy + canto + th * 0.42; poli([[sx, sy - Hb / 2], [sx + Wb / 2, sy], [sx, sy + Hb / 2], [sx - Wb / 2, sy]], css('--sombra')); }
+    c.globalAlpha = 1;
+    poli([[cx - Wb / 2, cy], [cx, cy + Hb / 2], [cx, cy + Hb / 2 + canto], [cx - Wb / 2, cy + canto]], css('--canto'));
+    poli([[cx + Wb / 2, cy], [cx, cy + Hb / 2], [cx, cy + Hb / 2 + canto], [cx + Wb / 2, cy + canto]], '#86BBAA');
+    poli([[cx, cy - Hb / 2], [cx + Wb / 2, cy], [cx, cy + Hb / 2], [cx - Wb / 2, cy]], css('--bandeja'));
+    const orden = estado.tablero.map((p, i) => ({ p, i })).filter((o) => o.p).sort((a, b) => cen(a.i).fondo - cen(b.i).fondo);
+    for (const capa of ['sombra', 'objeto']) for (const { p, i } of orden) {
+      const im = await cargar(img(p, capa));
+      const { x, y } = cen(i);
+      c.drawImage(im, x - lado / 2, y - lado * 0.75, lado, lado);
+    }
+    const fuente = (peso, px) => `${peso} ${px}px Rubik, system-ui, sans-serif`;
+    c.fillStyle = css('--tinta'); c.textBaseline = 'alphabetic';
+    c.font = fuente(700, 64); c.fillText('Bandeja', 64, 118);
+    c.font = fuente(500, 30); c.fillStyle = css('--tinta-2'); c.fillText(estado.diaria ? `${d} de ${MESES[m - 1]} de ${HOY.slice(0, 4)}` : 'de práctica', 66, 164);
+    const total = puntuar(estado.tablero).total;
+    c.textAlign = 'right'; c.fillStyle = css('--tinta'); c.font = fuente(700, 96); c.fillText(String(total), W - 64, 132);
+    c.font = fuente(500, 30); c.fillStyle = css('--tinta-2'); c.fillText('puntos', W - 66, 172);
+    c.textAlign = 'left';
+    return lienzo.toDataURL('image/png');
+  }
+
+  async function terminar() {
+    const s = puntuar(estado.tablero);
+    const dif = s.total - estado.programa;
+    $('final-titulo').textContent = dif > 0 ? `${s.total} puntos: le has ganado al programa` : dif === 0 ? `${s.total} puntos: empate con el programa` : `${s.total} puntos`;
+    $('cuenta').innerHTML = `<dt>Las piezas</dt><dd>${s.piezas}</dd><dt>Buenas vecinas</dt><dd>+${s.vecindad}</dd><dt>Familias juntas</dt><dd>+${s.familia}</dd><dt class="total">Tu maqueta</dt><dd class="total">${s.total}</dd><dt>El programa, con la misma bandeja</dt><dd>${estado.programa}</dd>`;
+    $('final-nota').textContent = dif >= 0 ? 'El programa mira dos jugadas por delante. Tú has visto más lejos.' : `El programa sacó ${-dif} más mirando dos jugadas por delante. Se puede mejorar: la bandeja es la misma si la repites.`;
+    $('pista').innerHTML = estado.diaria ? 'Bandeja terminada. <b>Mañana hay otra.</b>' : 'Bandeja terminada.';
+    $('final').hidden = false;
+    try { await document.fonts.ready; } catch (e) { /* se dibuja con la letra que haya */ }
+    $('foto').src = await foto();
+    $('final').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function textoResultado() {
+    const s = puntuar(estado.tablero);
+    const mayores = estado.tablero.filter((p) => p && p.l === 3).map((p) => NOMBRE[clave(p)].toLowerCase());
+    const con = mayores.length ? ` Con ${mayores.join(', ')}.` : '';
+    return `Bandeja · ${estado.diaria ? `${d} de ${MESES[m - 1]}` : 'práctica'}\n${s.total} puntos (el programa: ${estado.programa}).${con}`;
+  }
+
+  // ---------------------------------------------------------------- controles
+  $('deshacer').addEventListener('click', deshacer);
+  $('ver-reglas').addEventListener('click', () => {
+    const panel = $('reglas');
+    panel.hidden = !panel.hidden;
+    $('ver-reglas').setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('copiar').addEventListener('click', async () => {
+    const boton = $('copiar');
+    try { await navigator.clipboard.writeText(textoResultado()); boton.textContent = 'Copiado'; }
+    catch (e) { boton.textContent = textoResultado(); }
+    setTimeout(() => { boton.textContent = 'Copiar mi resultado'; }, 2200);
+  });
+  $('otra').addEventListener('click', () => { empezar('practica-' + Math.floor(Math.random() * 1e9), false); rotularFecha(); guardar(); scrollTo({ top: 0 }); $('pista').innerHTML = 'Una bandeja nueva para practicar. La de hoy sigue donde la dejaste solo si no empiezas otra.'; });
+  $('repetir').addEventListener('click', () => { empezar(HOY, true); rotularFecha(); guardar(); scrollTo({ top: 0 }); $('pista').innerHTML = 'La misma bandeja de hoy, desde el principio.'; });
+  $('familias').innerHTML = FAMILIAS.map((f, k) => `<div class="familia">${f.piezas.map((n, l) => `${l ? '<i>›</i>' : ''}<img src="${SPRITES[n].objeto}" alt="${NOMBRE[n]}" title="${NOMBRE[n]}">`).join('')}<span>${f.nombre}</span></div>`).join('');
+  let espera = 0;
+  addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(() => { if (!ocupado) pintarTodo(); }, 120); });
+
+  // ---------------------------------------------------------------- arranque (y aguantar una actualización de la página a media partida)
+  function arrancar(dato) {
+    const previo = dato && dato.id ? dato : recordar();
+    if (previo && previo.id === HOY && previo.diaria) empezar(HOY, true, previo.jugadas || []);
+    else if (previo && !previo.diaria && dato && dato.id) empezar(previo.id, false, previo.jugadas || []);
+    else empezar(HOY, true);
+    rotularFecha();
+  }
+  const vivo = window.claude && window.claude.hot;
+  if (vivo && vivo.snapshot) vivo.snapshot(() => ({ id: estado.id, diaria: estado.diaria, jugadas: estado.jugadas }));
+  if (vivo && vivo.ready) vivo.ready(arrancar); else arrancar((vivo && vivo.data) || null);
+
+  // para las pruebas: las reglas, sin pantalla
+  window.__bandeja = { colocar, puntuar, bandejaDe, semillaDe, jugarPrograma, estado, LADO };
+})();
+</script>
