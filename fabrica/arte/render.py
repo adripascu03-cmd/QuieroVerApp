@@ -38,7 +38,7 @@ def pieza(nombre, p, ruta, lado=512):
     funcion, talla = pz.CATALOGO[nombre]
     m.preparar(p['fondo'], lado, lado, pz.TALLA[talla], (0, 0, 0.45), muestras=64, transparente=True)
     funcion(p)
-    m.renderizar(ruta)
+    m.renderizar_pieza(ruta, p['sombra'])
 
 
 def main(argv):
