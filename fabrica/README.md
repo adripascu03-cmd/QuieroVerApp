@@ -8,12 +8,12 @@ Aquí se decide qué apps se hacen, se hacen y se preparan para publicar. La gu�
 | --- | --- | --- |
 | 0. Idea cruda | La persona | `00-idea.md`: la idea con sus palabras y sus referencias |
 | 1. Mercado | Explorador de mercado | `01-mercado.md` |
-| 2. Debate | El tribunal (seis voces) | `02-debate.md`: lo que dice cada una, en qué chocan |
-| **Puerta 1: ¿hay hueco?** | La persona decide | `03-puerta-1.md`: seguir, cambiar o archivar |
-| 3. Concepto | Producto (y Diseño de juego, si es un juego) | `04-concepto.md` |
-| 4. Negocio | Negocio | `05-negocio.md` |
-| **Puerta 2: ¿salen los números?** | La persona decide | `06-puerta-2.md` |
-| 5. Diseño | La persona y Dirección de arte | `07-diseno/` |
+| 2. Debate | El tribunal (seis voces) | `../tribunal/<fecha>-puerta-1.md`: lo que dice cada una, y la réplica |
+| **Puerta 1: ¿hay hueco?** | La persona decide | `02-puerta-1.md`: veredictos, acuerdos, desacuerdos y recomendación |
+| 3. Concepto | Producto (o Diseñador de juego y Director de arte, si es un juego) | `03-concepto.md` y `07-arte.md` |
+| 4. Negocio | Negocio | `04-negocio.md` |
+| **Puerta 2: ¿salen los números?** | La persona decide | `05-puerta-2.md` |
+| 5. Diseño | La persona y Director de arte | `07-arte.md` y sus imágenes |
 | 6. Desarrollo | Desarrollo y Pruebas | `apps/<nombre>/` |
 | 7. Tienda | Tienda | `08-tienda.md` |
 | 8. Medir | Medición | `09-medicion.md` |
@@ -60,5 +60,7 @@ Después hay **réplica**: las voces que más chocan leen lo que dijo la otra y 
 
 - `ideas/<nombre>/`: una carpeta por idea, con los archivos de la tabla.
 - `investigacion/`: estudios que sirven a varias ideas (por ejemplo, qué tipos de juegos tienen sentido).
+- `tribunal/`: lo que dijo cada voz en cada puerta, tal cual, y el resumen del moderador.
+- `arte/`: la fábrica de maquetas, el arte low poly hecho por código.
 - `../.claude/agents/`: las instrucciones de cada asistente.
 - `../hucha/`: la primera app, ya hecha.
